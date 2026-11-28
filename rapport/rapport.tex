@@ -3,7 +3,7 @@
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
 \usepackage[french]{babel}
-\usepackage[margin=2cm]{geometry}
+\usepackage[margin=1.8cm]{geometry}
 \usepackage{lmodern}
 \usepackage{xcolor}
 \usepackage{listings}
@@ -13,133 +13,142 @@
 
 \frenchsetup{AutoSpacePunctuation=false}
 
-\definecolor{bleu}{RGB}{0,70,160}
-\definecolor{fond}{RGB}{245,245,245}
+\definecolor{bleu}{RGB}{0,70,140}
+\definecolor{fond}{RGB}{246,247,249}
 
-% Titres en bleu
+% Titres en bleu, espacement reduit
 \titleformat{\section}{\large\bfseries\color{bleu}}{\thesection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{8pt}{4pt}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{2pt}
+
+% Tableaux compacts
+\setlength{\aboverulesep}{1pt}
+\setlength{\belowrulesep}{1.5pt}
+\renewcommand{\arraystretch}{1.05}
 
 % Details en bleu
 \newcommand{\detail}[1]{\textcolor{bleu}{#1}}
+\newcolumntype{D}{>{\raggedright\arraybackslash\color{bleu}}X}
+
+\newenvironment{tableau}[2]
+  {\par\smallskip
+   \tabularx{\textwidth}{@{}p{4.8cm}D@{}}
+   \toprule
+   \textbf{#1} & \textcolor{black}{\textbf{#2}} \\
+   \midrule}
+  {\bottomrule
+   \endtabularx\par}
 
 \lstset{
-  basicstyle=\ttfamily\small,
+  basicstyle=\ttfamily\footnotesize,
   backgroundcolor=\color{fond},
   commentstyle=\color{bleu},
   keywordstyle=\bfseries,
-  frame=single,
+  frame=leftline,
+  framerule=1.5pt,
+  rulecolor=\color{bleu},
+  xleftmargin=8pt,
+  aboveskip=4pt,
+  belowskip=2pt,
   breaklines=true,
   columns=fullflexible,
   keepspaces=true,
   showstringspaces=false
 }
 
-% Colonne de droite (details) en bleu
-\newcolumntype{D}{>{\raggedright\arraybackslash\color{bleu}}X}
-
 \begin{document}
 
-\begin{center}
-  {\LARGE\bfseries\color{bleu} TP1 : Application Razor Pages \texttt{RazorPagesMovie}\par}
-  \vspace{0.2cm}
-  {ERRAMI Youssef -- ILISI 2 -- 2026\par}
-\end{center}
+{\Large\bfseries\color{bleu} TP1 : Application web Razor Pages
+\texttt{RazorPagesMovie}\par}
+\vspace{2pt}
+\textbf{ERRAMI Youssef} \hfill ILISI 2 -- Développement .NET -- 2026\par
+\vspace{2pt}
+{\color{bleu}\hrule height 1pt}
 
 \section{Objectif}
-Créer une application web ASP.NET Core (.NET 10) de gestion de films, inspirée du
-tutoriel Microsoft. \detail{Elle permet les opérations CRUD : ajouter, afficher,
-modifier et supprimer un film.}
+Développer une application web ASP.NET Core (.NET 10) de gestion de films,
+inspirée du tutoriel Microsoft. \detail{Elle assure les opérations CRUD :
+création, consultation, modification et suppression d'un film.}
 
 \section{Technologies}
-\noindent
-\begin{tabularx}{\textwidth}{@{}lD@{}}
+\begin{tabularx}{\textwidth}{@{}p{4.8cm}D@{}}
 \toprule
-Razor Pages & Chaque page regroupe son affichage et sa logique. \\
+\textbf{Technologie} & \textcolor{black}{\textbf{Rôle}} \\
+\midrule
+Razor Pages & Regroupe, pour chaque page, l'affichage et la logique. \\
 Entity Framework Core & Manipule la base de données avec des objets C\#. \\
-SQLite & Base de données stockée dans un fichier. \\
-Bootstrap & Mise en forme des pages. \\
+SQLite & Stocke les données dans un fichier. \\
+Bootstrap & Assure la mise en forme des pages. \\
 \bottomrule
 \end{tabularx}
 
 \section{Structure du projet}
-\noindent
-\begin{tabularx}{\textwidth}{@{}lD@{}}
-\toprule
+\begin{tableau}{Élément}{Rôle}
 \texttt{Program.cs} & Configure et démarre l'application. \\
 \texttt{appsettings.json} & Contient la chaîne de connexion à la base. \\
 \texttt{Models/} & Classe \texttt{Movie} et données d'exemple (\texttt{SeedData}). \\
 \texttt{Data/} & Contexte \texttt{RazorPagesMovieContext}, lien avec la base. \\
 \texttt{Migrations/} & Création et évolution des tables. \\
-\texttt{Pages/} & Pages web ; \texttt{Shared/\_Layout.cshtml} est la mise en page commune. \\
-\texttt{wwwroot/} & Fichiers CSS, JavaScript et images. \\
-\bottomrule
-\end{tabularx}
+\texttt{Pages/} & Pages web ; mise en page commune dans \texttt{Shared/\_Layout.cshtml}. \\
+\texttt{wwwroot/} & Fichiers statiques : CSS, JavaScript, images. \\
+\end{tableau}
 
-\section{Le modèle}
+\section{Modèle de données}
 \begin{lstlisting}[language={[Sharp]C}]
 public class Movie
 {
     public int Id { get; set; }                  // cle primaire
-
-    [Required]                                   // obligatoire
+    [Required]                                   // champ obligatoire
     [StringLength(60, MinimumLength = 2)]        // longueur limitee
     public string Title { get; set; } = string.Empty;
-
     [Display(Name = "Release Date")]             // libelle affiche
     [DataType(DataType.Date)]                    // date sans heure
     public DateTime ReleaseDate { get; set; }
-
     [Required]
     [StringLength(30)]
     public string Genre { get; set; } = string.Empty;
-
-    [Range(1, 100)]                              // entre 1 et 100
-    [DataType(DataType.Currency)]                // monnaie
+    [Range(1, 100)]                              // valeur entre 1 et 100
+    [DataType(DataType.Currency)]                // format monetaire
     [Column(TypeName = "decimal(18, 2)")]        // type de la colonne
     public decimal Price { get; set; }
 }
 \end{lstlisting}
 
 \section{Configuration (\texttt{Program.cs})}
-\noindent
-\begin{tabularx}{\textwidth}{@{}lD@{}}
-\toprule
+\begin{tableau}{Instruction}{Rôle}
 \texttt{AddRazorPages} & Active Razor Pages. \\
 \texttt{AddDbContext} & Enregistre le contexte et choisit SQLite. \\
 \texttt{Database.Migrate} & Crée ou met à jour la base au démarrage. \\
 \texttt{SeedData.Initialize} & Ajoute quatre films si la table est vide. \\
 \texttt{MapRazorPages} & Associe les adresses aux pages. \\
-\texttt{app.Run} & Démarre le serveur. \\
-\bottomrule
-\end{tabularx}
+\texttt{app.Run} & Démarre le serveur web. \\
+\end{tableau}
 
-\section{Les pages}
-Chaque page a un fichier \texttt{.cshtml} \detail{(affichage)} et un fichier
-\texttt{.cshtml.cs} \detail{(logique : \texttt{OnGet} pour afficher,
-\texttt{OnPost} pour traiter un formulaire)}.
+\section{Pages de l'application}
+Chaque page comprend un fichier \texttt{.cshtml} \detail{(affichage)} et un
+fichier \texttt{.cshtml.cs} \detail{(logique : \texttt{OnGet} pour l'affichage,
+\texttt{OnPost} pour le traitement des formulaires)}.
 
-\medskip
-\noindent
-\begin{tabularx}{\textwidth}{@{}lD@{}}
-\toprule
+\begin{tableau}{Adresse}{Fonction}
 \texttt{/Movies} & Liste des films. \\
-\texttt{/Movies/Create} & Ajout d'un film, avec validation des champs. \\
-\texttt{/Movies/Details?id=1} & Détails d'un film. \\
+\texttt{/Movies/Create} & Ajout d'un film avec validation des champs. \\
+\texttt{/Movies/Details?id=1} & Consultation d'un film. \\
 \texttt{/Movies/Edit?id=1} & Modification d'un film. \\
 \texttt{/Movies/Delete?id=1} & Suppression après confirmation. \\
-\bottomrule
-\end{tabularx}
+\end{tableau}
 
 \section{Exécution}
 \begin{lstlisting}
 dotnet run --launch-profile https
 \end{lstlisting}
-Ouvrir \texttt{https://localhost:7163/Movies}. \detail{\texttt{Ctrl+C} arrête
-l'application.}
+Accès : \texttt{https://localhost:7163/Movies}. \detail{Arrêt :
+\texttt{Ctrl+C}.}
 
 \section{Conclusion}
-Ce TP a permis de découvrir le modèle, la validation, Entity Framework Core, les
-migrations et les pages CRUD. \detail{Améliorations possibles : recherche et
-champ \emph{Rating}.}
+Ce TP a permis de maîtriser les bases suivantes : modèle, validation, Entity
+Framework Core, migrations et pages CRUD. \detail{Perspectives : ajouter une
+recherche et un champ \emph{Rating}.}
 
 \end{document}
