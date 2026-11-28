@@ -1,0 +1,80 @@
+====================================================
+  RazorPagesMovie - Commandes utiles
+====================================================
+
+Toutes les commandes se tapent dans le dossier du projet :
+
+  cd "c:\Users\youss\OneDrive\Documents\ILISI 2\2026 dotNET\TPs\TP1\RazorPagesMovie"
+
+
+1. EXECUTER L'APPLICATION
+----------------------------------------------------
+Lancer (HTTPS) :
+  dotnet run --launch-profile https
+  -> https://localhost:7163/Movies
+
+Lancer (HTTP) :
+  dotnet run --launch-profile http
+  -> http://localhost:5191/Movies
+
+Lancer avec rechargement automatique :
+  dotnet watch --launch-profile https
+
+Arreter l'application :
+  Ctrl + C
+
+
+2. COMPILER
+----------------------------------------------------
+Restaurer les paquets NuGet :
+  dotnet restore
+
+Compiler :
+  dotnet build
+
+Supprimer les fichiers compiles :
+  dotnet clean
+
+
+3. CERTIFICAT HTTPS (une seule fois)
+----------------------------------------------------
+  dotnet dev-certs https --trust
+
+
+4. BASE DE DONNEES (Entity Framework Core)
+----------------------------------------------------
+Installer les outils du projet (sur un nouveau PC) :
+  dotnet tool restore
+
+Apres une modification du modele (ex : ajout d'un champ) :
+  dotnet ef migrations add NomDuChangement
+  dotnet ef database update
+
+Voir les migrations :
+  dotnet ef migrations list
+
+Annuler la derniere migration (pas encore appliquee) :
+  dotnet ef migrations remove
+
+Supprimer la base (ATTENTION : efface toutes les donnees) :
+  dotnet ef database drop
+  Elle sera recreee au prochain "dotnet run".
+
+
+5. CREER LE PROJET (deja fait, pour memoire)
+----------------------------------------------------
+  dotnet new webapp -o RazorPagesMovie
+  cd RazorPagesMovie
+  dotnet new tool-manifest
+  dotnet tool install dotnet-ef --version 10.*
+  dotnet tool install dotnet-aspnet-codegenerator --version 10.*
+  dotnet add package Microsoft.EntityFrameworkCore.Sqlite --version 10.*
+  dotnet add package Microsoft.EntityFrameworkCore.Design --version 10.*
+  dotnet add package Microsoft.EntityFrameworkCore.Tools --version 10.*
+  dotnet add package Microsoft.VisualStudio.Web.CodeGeneration.Design --version 10.*
+
+Creer le modele Models/Movie.cs, puis generer les pages CRUD :
+  dotnet aspnet-codegenerator razorpage -m RazorPagesMovie.Models.Movie -dc RazorPagesMovie.Data.RazorPagesMovieContext -udl -outDir Pages/Movies --referenceScriptLibraries --databaseProvider sqlite
+
+Creer la premiere migration :
+  dotnet ef migrations add InitialCreate
