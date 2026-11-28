@@ -328,3 +328,4 @@ C:\Users\youss\OneDrive\Documents\ILISI 2\2026 dotNET\TPs\TP1\RazorPagesMovie\ob
 C:\Users\youss\OneDrive\Documents\ILISI 2\2026 dotNET\TPs\TP1\RazorPagesMovie\obj\Debug\net10.0\RazorPagesMovie.pdb
 C:\Users\youss\OneDrive\Documents\ILISI 2\2026 dotNET\TPs\TP1\RazorPagesMovie\obj\Debug\net10.0\RazorPagesMovie.genruntimeconfig.cache
 C:\Users\youss\OneDrive\Documents\ILISI 2\2026 dotNET\TPs\TP1\RazorPagesMovie\obj\Debug\net10.0\ref\RazorPagesMovie.dll
+C:\Users\youss\OneDrive\Documents\ILISI 2\2026 dotNET\TPs\TP1\RazorPagesMovie\obj\Debug\net10.0\RazorPagesMovie.sourcelink.json
