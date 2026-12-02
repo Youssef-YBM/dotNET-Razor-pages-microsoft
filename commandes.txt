@@ -1,0 +1,55 @@
+====================================================
+  TP1 - Commandes d'execution
+====================================================
+
+Ouvrir le terminal dans le dossier TP1 :
+  cd "c:\Users\youss\OneDrive\Documents\ILISI 2\2026 dotNET\TPs\TP1"
+
+Une seule fois par PC (certificat HTTPS) :
+  dotnet dev-certs https --trust
+
+Arreter une application : Ctrl + C
+
+
+1. DOSSIER Ecommerce  (SQL Server LocalDB)
+----------------------------------------------------
+  cd Ecommerce
+  dotnet tool restore
+  dotnet ef database update
+  dotnet run --launch-profile https
+
+  Accueil         : https://localhost:7263
+  Panier          : https://localhost:7263/Panier
+  Nouveau produit : https://localhost:7263/CreateProduit
+
+
+2. DOSSIER RazorPagesMovie  (SQLite)
+----------------------------------------------------
+  cd RazorPagesMovie
+  dotnet run --launch-profile https
+
+  Films : https://localhost:7163/Movies
+
+
+3. DOSSIER rapport  (LaTeX)
+----------------------------------------------------
+  Importer rapport.tex dans https://www.overleaf.com
+  puis cliquer sur "Recompile".
+
+
+COMMANDES COMMUNES (dans le dossier d'un projet)
+----------------------------------------------------
+  dotnet build                          compiler
+  dotnet clean                          nettoyer
+  dotnet watch --launch-profile https   rechargement automatique
+
+Apres une modification d'un modele :
+  dotnet tool restore
+  dotnet ef migrations add NomDuChangement
+  dotnet ef database update
+
+Supprimer la base (ATTENTION : efface les donnees) :
+  dotnet ef database drop
+
+Pour passer d'un projet a l'autre :
+  cd ..
