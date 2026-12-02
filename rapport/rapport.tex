@@ -60,95 +60,128 @@
 
 \begin{document}
 
-{\Large\bfseries\color{bleu} TP1 : Application web Razor Pages
-\texttt{RazorPagesMovie}\par}
+{\Large\bfseries\color{bleu} TP1 : Application web de commerce électronique
+\texttt{Ecommerce}\par}
 \vspace{2pt}
 \textbf{ERRAMI Youssef} \hfill ILISI 2 -- Développement .NET -- 2026\par
 \vspace{2pt}
 {\color{bleu}\hrule height 1pt}
 
 \section{Objectif}
-Développer une application web ASP.NET Core (.NET 10) de gestion de films,
-inspirée du tutoriel Microsoft. \detail{Elle assure les opérations CRUD :
-création, consultation, modification et suppression d'un film.}
+Développer une boutique en ligne simple avec ASP.NET Core Razor Pages
+(.NET 10). \detail{Le visiteur consulte et filtre les produits, choisit son pays
+pour la devise, gère son panier et peut ajouter de nouveaux produits.}
 
 \section{Technologies}
-\begin{tabularx}{\textwidth}{@{}p{4.8cm}D@{}}
-\toprule
-\textbf{Technologie} & \textcolor{black}{\textbf{Rôle}} \\
-\midrule
+\begin{tableau}{Technologie}{Rôle}
 Razor Pages & Regroupe, pour chaque page, l'affichage et la logique. \\
 Entity Framework Core & Manipule la base de données avec des objets C\#. \\
-SQLite & Stocke les données dans un fichier. \\
+SQL Server (LocalDB) & Enregistre les produits et les paniers. \\
+Sessions & Mémorisent le panier et le pays de chaque visiteur. \\
 Bootstrap & Assure la mise en forme des pages. \\
-\bottomrule
-\end{tabularx}
+\end{tableau}
 
 \section{Structure du projet}
 \begin{tableau}{Élément}{Rôle}
-\texttt{Program.cs} & Configure et démarre l'application. \\
-\texttt{appsettings.json} & Contient la chaîne de connexion à la base. \\
-\texttt{Models/} & Classe \texttt{Movie} et données d'exemple (\texttt{SeedData}). \\
-\texttt{Data/} & Contexte \texttt{RazorPagesMovieContext}, lien avec la base. \\
-\texttt{Migrations/} & Création et évolution des tables. \\
-\texttt{Pages/} & Pages web ; mise en page commune dans \texttt{Shared/\_Layout.cshtml}. \\
-\texttt{wwwroot/} & Fichiers statiques : CSS, JavaScript, images. \\
+\texttt{Models/} & Classes \texttt{Produit}, \texttt{Panier} et \texttt{LignePanier}. \\
+\texttt{Data/} & \texttt{AppDbContext}, pont entre le code C\# et les tables SQL. \\
+\texttt{Patterns/Devise/} & Conversion et affichage des prix selon le pays. \\
+\texttt{Services/} & \texttt{PanierService}, logique du panier. \\
+\texttt{Pages/} & Accueil, panier et création de produit. \\
+\texttt{Migrations/} & Création des tables dans SQL Server. \\
+\texttt{Program.cs} & Configure les services et démarre l'application. \\
+\texttt{appsettings.json} & Contient l'adresse du serveur SQL. \\
 \end{tableau}
 
-\section{Modèle de données}
+\section{Modèle de données et validation}
+\begin{tableau}{Classe}{Contenu et règles}
+\texttt{Produit} & Nom, description, prix en MAD et stock ; champs obligatoires et bornés. \\
+\texttt{Panier} & Identifiant de session du visiteur et liste des lignes. \\
+\texttt{LignePanier} & Produit et quantité (1 à 30), limitée par le stock. \\
+\end{tableau}
+
+Un panier contient plusieurs lignes, et chaque ligne désigne un produit.
 \begin{lstlisting}[language={[Sharp]C}]
-public class Movie
+[Range(1, QuantiteMax)]                       // quantite de 1 a 30
+public int Quantite { get; set; }
+
+public IEnumerable<ValidationResult> Validate(ValidationContext context)
 {
-    public int Id { get; set; }                  // cle primaire
-    [Required]                                   // champ obligatoire
-    [StringLength(60, MinimumLength = 2)]        // longueur limitee
-    public string Title { get; set; } = string.Empty;
-    [Display(Name = "Release Date")]             // libelle affiche
-    [DataType(DataType.Date)]                    // date sans heure
-    public DateTime ReleaseDate { get; set; }
-    [Required]
-    [StringLength(30)]
-    public string Genre { get; set; } = string.Empty;
-    [Range(1, 100)]                              // valeur entre 1 et 100
-    [DataType(DataType.Currency)]                // format monetaire
-    [Column(TypeName = "decimal(18, 2)")]        // type de la colonne
-    public decimal Price { get; set; }
+    if (Produit != null && Quantite > Produit.Stock)   // verification du stock
+        yield return new ValidationResult("Stock insuffisant.");
 }
 \end{lstlisting}
+
+\section{Base de données}
+\texttt{AppDbContext} \detail{valide chaque donnée ajoutée ou modifiée avant son
+enregistrement} et insère quatre produits de départ. La connexion est définie
+dans \texttt{appsettings.json} :
+\begin{lstlisting}
+Server=(localdb)\MSSQLLocalDB;Database=EcommerceDb;
+Trusted_Connection=True;TrustServerCertificate=True
+\end{lstlisting}
+Création des tables, dans la console du Gestionnaire de package de Visual Studio :
+\begin{lstlisting}
+Add-Migration InitialCreate
+Update-Database
+\end{lstlisting}
+\detail{La première commande ne sert qu'à créer la migration ; si elle existe
+déjà, seule la seconde est nécessaire.}
 
 \section{Configuration (\texttt{Program.cs})}
 \begin{tableau}{Instruction}{Rôle}
 \texttt{AddRazorPages} & Active Razor Pages. \\
-\texttt{AddDbContext} & Enregistre le contexte et choisit SQLite. \\
-\texttt{Database.Migrate} & Crée ou met à jour la base au démarrage. \\
-\texttt{SeedData.Initialize} & Ajoute quatre films si la table est vide. \\
+\texttt{AddDbContext} & Connecte l'application à SQL Server. \\
+\texttt{AddSession} / \texttt{UseSession} & Active les sessions. \\
+\texttt{AddScoped<PanierService>} & Enregistre le service du panier. \\
+\texttt{AddSingleton<DeviseFactory>} & Enregistre la fabrique de devises. \\
 \texttt{MapRazorPages} & Associe les adresses aux pages. \\
-\texttt{app.Run} & Démarre le serveur web. \\
+\end{tableau}
+
+\section{Gestion des devises (Strategy et Factory)}
+\detail{\emph{Strategy} :} chaque devise implémente l'interface
+\texttt{IDeviseStrategy} avec son taux et son format.
+\detail{\emph{Factory} :} \texttt{DeviseFactory} choisit la stratégie selon le
+pays.
+
+\begin{tableau}{Pays}{Devise et taux fixe indicatif}
+Maroc & Dirham (MAD), devise de référence. \\
+France & Euro : 1 EUR = 10,80 MAD. \\
+États-Unis & Dollar : 1 USD = 10 MAD. \\
+\end{tableau}
+
+\section{Logique du panier (\texttt{PanierService})}
+\begin{tableau}{Méthode}{Rôle}
+\texttt{ObtenirAsync} & Retourne le panier du visiteur. \\
+\texttt{AjouterAsync} & Ajoute une unité d'un produit après vérification. \\
+\texttt{ModifierQuantiteAsync} & Change la quantité d'une ligne. \\
+\texttt{RetirerAsync} & Supprime un article du panier. \\
 \end{tableau}
 
 \section{Pages de l'application}
 Chaque page comprend un fichier \texttt{.cshtml} \detail{(affichage)} et un
-fichier \texttt{.cshtml.cs} \detail{(logique : \texttt{OnGet} pour l'affichage,
-\texttt{OnPost} pour le traitement des formulaires)}.
+fichier \texttt{.cshtml.cs} \detail{(logique)}.
 
 \begin{tableau}{Adresse}{Fonction}
-\texttt{/Movies} & Liste des films. \\
-\texttt{/Movies/Create} & Ajout d'un film avec validation des champs. \\
-\texttt{/Movies/Details?id=1} & Consultation d'un film. \\
-\texttt{/Movies/Edit?id=1} & Modification d'un film. \\
-\texttt{/Movies/Delete?id=1} & Suppression après confirmation. \\
+\texttt{/} & Produits, choix du pays, filtres (mot-clé, prix maximal, stock), tri et ajout au panier. \\
+\texttt{/Panier} & Articles choisis, modification des quantités, retrait et total. \\
+\texttt{/CreateProduit} & Formulaire d'ajout d'un produit dans SQL Server. \\
 \end{tableau}
 
-\section{Exécution}
+\section{Exécution et tests}
 \begin{lstlisting}
 dotnet run --launch-profile https
 \end{lstlisting}
-Accès : \texttt{https://localhost:7163/Movies}. \detail{Arrêt :
-\texttt{Ctrl+C}.}
+Accès : \texttt{https://localhost:7263}. \detail{Arrêt : \texttt{Ctrl+C}.}
+
+Les tests ont confirmé l'ajout, la modification et le retrait d'articles, le
+refus des quantités invalides ou supérieures au stock, la conversion en euros,
+les filtres et la création d'un produit.
 
 \section{Conclusion}
-Ce TP a permis de maîtriser les bases suivantes : modèle, validation, Entity
-Framework Core, migrations et pages CRUD. \detail{Perspectives : ajouter une
-recherche et un champ \emph{Rating}.}
+Ce TP a permis d'appliquer la validation, Entity Framework Core avec SQL Server,
+les sessions, l'injection de dépendances et les patrons Strategy et Factory.
+\detail{Perspectives : authentification, gestion des commandes et mise à jour du
+stock.}
 
 \end{document}
