@@ -1,0 +1,40 @@
+@page
+@model CreateProduitModel
+@{
+    ViewData["Title"] = "Nouveau produit";
+}
+
+<h1>Nouveau produit</h1>
+
+<div class="row">
+    <div class="col-md-5">
+        <form method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+            <div class="mb-3">
+                <label asp-for="Produit.Nom" class="form-label"></label>
+                <input asp-for="Produit.Nom" class="form-control" />
+                <span asp-validation-for="Produit.Nom" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Produit.Description" class="form-label"></label>
+                <textarea asp-for="Produit.Description" class="form-control"></textarea>
+                <span asp-validation-for="Produit.Description" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Produit.Prix" class="form-label"></label>
+                <input asp-for="Produit.Prix" class="form-control" />
+                <span asp-validation-for="Produit.Prix" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Produit.Stock" class="form-label"></label>
+                <input asp-for="Produit.Stock" class="form-control" />
+                <span asp-validation-for="Produit.Stock" class="text-danger"></span>
+            </div>
+            <button type="submit" class="btn btn-primary">Enregistrer</button>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

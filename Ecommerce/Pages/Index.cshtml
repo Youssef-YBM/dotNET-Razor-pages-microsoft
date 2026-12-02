@@ -1,0 +1,74 @@
+@page
+@model IndexModel
+@using Ecommerce.Patterns.Devise
+@{
+    ViewData["Title"] = "Accueil";
+}
+
+<h1>Nos produits</h1>
+
+@if (Model.Message != null)
+{
+    <div class="alert alert-info">@Model.Message</div>
+}
+
+<form method="get" class="row g-2 mb-3 align-items-end">
+    <div class="col-md-2">
+        <label class="form-label" for="pays">Pays</label>
+        <select class="form-select" id="pays" name="pays">
+            @foreach (var p in DeviseFactory.Pays)
+            {
+                <option value="@p.Key" selected="@(p.Key == Model.Pays)">@p.Value</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label" for="motCle">Mot-clé</label>
+        <input class="form-control" id="motCle" name="motCle" value="@Model.MotCle" />
+    </div>
+    <div class="col-md-2">
+        <label class="form-label" for="prixMax">Prix max (@Model.Devise.Code)</label>
+        <input class="form-control" id="prixMax" name="prixMax" type="number" min="0" step="0.01" value="@Model.PrixMax" />
+    </div>
+    <div class="col-md-2">
+        <label class="form-label" for="tri">Tri</label>
+        <select class="form-select" id="tri" name="tri">
+            <option value="nom" selected="@(Model.Tri == "nom")">Nom</option>
+            <option value="prix_asc" selected="@(Model.Tri == "prix_asc")">Prix croissant</option>
+            <option value="prix_desc" selected="@(Model.Tri == "prix_desc")">Prix décroissant</option>
+        </select>
+    </div>
+    <div class="col-md-2 form-check">
+        <input class="form-check-input" type="checkbox" id="enStock" name="enStock" value="true" checked="@Model.EnStock" />
+        <label class="form-check-label" for="enStock">En stock</label>
+    </div>
+    <div class="col-md-1">
+        <button class="btn btn-primary w-100" type="submit">Filtrer</button>
+    </div>
+</form>
+
+<div class="row row-cols-1 row-cols-md-3 g-3">
+    @foreach (var produit in Model.Produits)
+    {
+        <div class="col">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">@produit.Nom</h5>
+                    <p class="card-text">@produit.Description</p>
+                    <p class="fw-bold">@Model.Devise.Formater(Model.Devise.Convertir(produit.Prix))</p>
+                    <p class="text-muted">Stock : @produit.Stock</p>
+                    <form method="post" asp-page-handler="Ajouter" asp-route-id="@produit.Id"
+                          asp-route-motCle="@Model.MotCle" asp-route-prixMax="@Model.PrixMax"
+                          asp-route-enStock="@Model.EnStock" asp-route-tri="@Model.Tri">
+                        <button class="btn btn-success" type="submit" disabled="@(produit.Stock == 0)">Ajouter au panier</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@if (Model.Produits.Count == 0)
+{
+    <p>Aucun produit ne correspond.</p>
+}

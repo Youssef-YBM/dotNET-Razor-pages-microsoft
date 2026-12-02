@@ -1,0 +1,57 @@
+using System.ComponentModel.DataAnnotations;
+using Ecommerce.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace Ecommerce.Data;
+
+public class AppDbContext : DbContext
+{
+    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
+
+    public DbSet<Produit> Produits => Set<Produit>();
+    public DbSet<Panier> Paniers => Set<Panier>();
+    public DbSet<LignePanier> LignesPanier => Set<LignePanier>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Panier>().HasIndex(p => p.SessionId).IsUnique();
+
+        // Produits de départ
+        modelBuilder.Entity<Produit>().HasData(
+            new Produit { Id = 1, Nom = "Clavier mécanique", Description = "Clavier rétroéclairé AZERTY.", Prix = 450m, Stock = 15 },
+            new Produit { Id = 2, Nom = "Souris sans fil", Description = "Souris optique Bluetooth.", Prix = 150m, Stock = 40 },
+            new Produit { Id = 3, Nom = "Écran 24 pouces", Description = "Écran Full HD.", Prix = 1400m, Stock = 5 },
+            new Produit { Id = 4, Nom = "Casque audio", Description = "Casque avec micro intégré.", Prix = 300m, Stock = 0 });
+    }
+
+    // Bloque toute donnée invalide avant l'enregistrement
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        Valider();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        Valider();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private void Valider()
+    {
+        var entrees = ChangeTracker.Entries()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified)
+            .ToList();
+
+        foreach (var entree in entrees)
+        {
+            // Le produit doit être chargé pour pouvoir vérifier le stock
+            if (entree.Entity is LignePanier ligne && ligne.Produit == null)
+            {
+                ligne.Produit = Produits.Find(ligne.ProduitId);
+            }
+
+            Validator.ValidateObject(entree.Entity, new ValidationContext(entree.Entity), validateAllProperties: true);
+        }
+    }
+}

@@ -1,0 +1,50 @@
+@page
+@model PanierModel
+@{
+    ViewData["Title"] = "Panier";
+}
+
+<h1>Mon panier</h1>
+
+@if (Model.Message != null)
+{
+    <div class="alert alert-info">@Model.Message</div>
+}
+
+@if (Model.Panier.Lignes.Count == 0)
+{
+    <p>Votre panier est vide.</p>
+}
+else
+{
+    <table class="table align-middle">
+        <thead>
+            <tr><th>Produit</th><th>Prix unitaire</th><th>Quantité</th><th>Sous-total</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var ligne in Model.Panier.Lignes)
+            {
+                var prix = Model.Devise.Convertir(ligne.Produit!.Prix);
+                <tr>
+                    <td>@ligne.Produit.Nom</td>
+                    <td>@Model.Devise.Formater(prix)</td>
+                    <td>
+                        <form method="post" asp-page-handler="Modifier" asp-route-id="@ligne.Id" class="d-flex gap-2">
+                            <input class="form-control w-auto" type="number" name="quantite" min="1" max="30" value="@ligne.Quantite" required />
+                            <button class="btn btn-outline-primary" type="submit">Modifier</button>
+                        </form>
+                    </td>
+                    <td>@Model.Devise.Formater(prix * ligne.Quantite)</td>
+                    <td>
+                        <form method="post" asp-page-handler="Retirer" asp-route-id="@ligne.Id">
+                            <button class="btn btn-outline-danger" type="submit">Retirer</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <h4>Total : @Model.Devise.Formater(Model.Total)</h4>
+}
+
+<a asp-page="/Index">Continuer les achats</a>
