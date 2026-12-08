@@ -1,0 +1,145 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage[margin=1.8cm]{geometry}
+\usepackage{lmodern}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{titlesec}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usetikzlibrary{babel}
+
+\frenchsetup{AutoSpacePunctuation=false}
+\definecolor{bleu}{RGB}{0,70,140}
+\definecolor{fond}{RGB}{246,247,249}
+\definecolor{cRedis}{RGB}{200,90,30}
+\definecolor{cMem}{RGB}{150,160,170}
+\titleformat{\section}{\large\bfseries\color{bleu}}{\thesection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{9pt}{4pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+
+\newcolumntype{D}{>{\raggedright\arraybackslash\leavevmode\color{bleu}}X}
+\newenvironment{tableau}[2]
+  {\par\smallskip
+   \tabularx{\textwidth}{@{}p{4.8cm}D@{}}
+   \toprule
+   \textbf{#1} & \textcolor{black}{\textbf{#2}} \\
+   \midrule}
+  {\bottomrule
+   \endtabularx\par}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize, backgroundcolor=\color{fond},
+  commentstyle=\color{bleu}, keywordstyle=\bfseries,
+  frame=leftline, framerule=1.5pt, rulecolor=\color{bleu},
+  xleftmargin=8pt, aboveskip=4pt, belowskip=2pt,
+  breaklines=true, columns=fullflexible, keepspaces=true, showstringspaces=false
+}
+
+\pgfplotsset{
+  bench/.style={
+    ybar, width=\textwidth, height=6.5cm, bar width=17pt,
+    symbolic x coords={4,100,1000}, xtick=data, enlarge x limits=0.22,
+    xlabel={Nombre de produits}, ymin=0,
+    ymajorgrids, grid style={gray!20},
+    axis x line*=bottom, axis y line*=left, tick align=outside,
+    legend style={at={(0.5,1.03)}, anchor=south, legend columns=3, draw=none},
+    nodes near coords, every node near coord/.append style={font=\scriptsize, text=black},
+    point meta=rawy,
+    /pgf/number format/.cd, use comma, 1000 sep={\,}, fixed, precision=1,
+  },
+}
+
+\begin{document}
+
+{\Large\bfseries\color{bleu} TP2 : Galerie d'images, cache Redis et
+benchmarking\par}
+\vspace{2pt}
+\textbf{ERRAMI Youssef} \hfill ILISI 2 -- Développement .NET -- 2026\par
+\vspace{2pt}
+{\color{bleu}\hrule height 1pt}
+
+\section{Objectif}
+Améliorer la boutique du TP1 avec une galerie d'images et un cache, puis mesurer
+l'utilité de ce cache.
+
+\section{Galerie d'images}
+\begin{tableau}{Élément}{Fonctionnement}
+Champ \texttt{Image} & Nom du fichier, ajouté par la migration \texttt{AjoutImageProduit}. \\
+\texttt{wwwroot/images/} & Illustrations SVG. \\
+Grille & Image, nom, prix et état du stock ; s'adapte à l'écran. \\
+Zoom & Un clic agrandit l'image dans une fenêtre. \\
+Formulaire & Choix de l'image avec aperçu. \\
+\end{tableau}
+
+\section{Interface}
+Design sobre avec Bootstrap et \texttt{site.css}. L'en-tête affiche le nombre
+d'articles du panier grâce au composant
+\texttt{PanierCompteurViewComponent}.
+
+\section{Cache Redis}
+Redis garde en mémoire la liste des produits (stratégie \emph{cache-aside}) :
+\begin{enumerate}
+  \item lire le cache ;
+  \item s'il est vide, lire SQL Server et remplir le cache pour 5 minutes ;
+  \item vider le cache après un ajout de produit ou une commande.
+\end{enumerate}
+\begin{lstlisting}[language={[Sharp]C}]
+var json = await _cache.GetStringAsync(CleCache);          // 1. cache
+if (json != null)
+    return JsonSerializer.Deserialize<List<Produit>>(json)!;
+var produits = await _context.Produits.AsNoTracking().ToListAsync();  // 2. SQL
+\end{lstlisting}
+Redis conserve aussi les sessions : le panier survit à un redémarrage.
+\begin{lstlisting}
+docker run -d --name ecommerce-redis -p 127.0.0.1:6379:6379 redis:7-alpine
+\end{lstlisting}
+
+\section{Benchmarking}
+BenchmarkDotNet compare la lecture du catalogue avec SQL Server, Redis et le
+cache mémoire (un utilisateur, tout sur le même PC). Mesures réalisées avant
+l'ajout du champ \texttt{Image}.
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[bench, ylabel={Temps moyen (µs)}, ymax=1850]
+  \addplot[fill=bleu, draw=bleu]     coordinates {(4,257) (100,429) (1000,1275)};
+  \addplot[fill=cRedis, draw=cRedis] coordinates {(4,467) (100,649) (1000,1602)};
+  \addplot[fill=cMem, draw=cMem]     coordinates {(4,3.3) (100,50) (1000,642)};
+  \legend{SQL Server, Cache Redis, Cache mémoire}
+\end{axis}
+\end{tikzpicture}
+
+\emph{Figure 1 : temps de lecture (plus bas = plus rapide)}
+\end{center}
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[bench, ylabel={Mémoire allouée (Ko)}, ymax=760]
+  \addplot[fill=bleu, draw=bleu]     coordinates {(4,75) (100,123) (1000,580)};
+  \addplot[fill=cRedis, draw=cRedis] coordinates {(4,4) (100,53) (1000,654)};
+  \addplot[fill=cMem, draw=cMem]     coordinates {(4,3) (100,42) (1000,443)};
+  \legend{SQL Server, Cache Redis, Cache mémoire}
+\end{axis}
+\end{tikzpicture}
+
+\emph{Figure 2 : mémoire allouée par lecture}
+\end{center}
+
+\section{Analyse}
+Redis a été \textbf{plus lent} que SQL Server : la requête est simple et la base
+locale ; l'explication probable est le coût de l'accès réseau à Redis. Il devient
+utile avec une base chargée ou distante, des requêtes lourdes ou plusieurs
+serveurs partageant le cache ; ces cas n'ont pas été mesurés.
+
+\section{Conclusion}
+Ce TP a permis d'ajouter une galerie et un cache distribué, et montre qu'une
+optimisation doit être vérifiée par des mesures.
+
+\end{document}

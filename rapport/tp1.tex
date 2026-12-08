@@ -1,0 +1,114 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage[margin=1.8cm]{geometry}
+\usepackage{lmodern}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{titlesec}
+
+\frenchsetup{AutoSpacePunctuation=false}
+\definecolor{bleu}{RGB}{0,70,140}
+\definecolor{fond}{RGB}{246,247,249}
+\titleformat{\section}{\large\bfseries\color{bleu}}{\thesection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{9pt}{4pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+
+\newcolumntype{D}{>{\raggedright\arraybackslash\leavevmode\color{bleu}}X}
+\newenvironment{tableau}[2]
+  {\par\smallskip
+   \tabularx{\textwidth}{@{}p{4.8cm}D@{}}
+   \toprule
+   \textbf{#1} & \textcolor{black}{\textbf{#2}} \\
+   \midrule}
+  {\bottomrule
+   \endtabularx\par}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize, backgroundcolor=\color{fond},
+  commentstyle=\color{bleu}, keywordstyle=\bfseries,
+  frame=leftline, framerule=1.5pt, rulecolor=\color{bleu},
+  xleftmargin=8pt, aboveskip=4pt, belowskip=2pt,
+  breaklines=true, columns=fullflexible, keepspaces=true, showstringspaces=false
+}
+
+\begin{document}
+
+{\Large\bfseries\color{bleu} TP1 : Création des pages web -- Ecommerce\par}
+\vspace{2pt}
+\textbf{ERRAMI Youssef} \hfill ILISI 2 -- Développement .NET -- 2026\par
+\vspace{2pt}
+{\color{bleu}\hrule height 1pt}
+
+\section{Objectif}
+Créer une boutique en ligne avec ASP.NET Core Razor Pages : afficher des
+produits, gérer un panier, commander et ajouter des produits.
+
+\section{Structure du projet}
+\begin{tableau}{Dossier ou fichier}{Rôle}
+\texttt{Models/} & Les données : \texttt{Produit}, \texttt{Panier}, \texttt{LignePanier}. \\
+\texttt{Data/} & \texttt{AppDbContext}, lien avec la base. \\
+\texttt{Services/} & La logique des produits et du panier. \\
+\texttt{Patterns/Devise/} & Les devises. \\
+\texttt{Pages/} & Les pages web. \\
+\texttt{Program.cs} & Configuration et démarrage. \\
+\end{tableau}
+
+\section{Modèles et validation}
+Les champs sont obligatoires et bornés ; la quantité va de 1 à 30 et ne dépasse
+pas le stock.
+\begin{lstlisting}[language={[Sharp]C}]
+[Range(1, QuantiteMax)]                 // de 1 a 30
+public int Quantite { get; set; }
+\end{lstlisting}
+
+\section{Mapping objet-relationnel}
+Entity Framework Core fait correspondre les classes aux tables SQL Server.
+\begin{tableau}{Objet}{Base de données}
+Classe & Table (\texttt{Produits}, \texttt{Paniers}, \texttt{LignesPanier}). \\
+Propriété & Colonne. \\
+Référence entre objets & Clé étrangère. \\
+LINQ & Requête SQL. \\
+\end{tableau}
+Création des tables : \texttt{Update-Database}.
+
+\section{Injection de dépendances}
+Les pages reçoivent les services par leur constructeur.
+\begin{lstlisting}[language={[Sharp]C}]
+builder.Services.AddScoped<IPanierService, PanierService>();
+public PanierModel(IPanierService panierService, ...)
+\end{lstlisting}
+
+\section{Les pages}
+Chaque page a un fichier \texttt{.cshtml} (affichage) et un fichier
+\texttt{.cshtml.cs} (logique : \texttt{OnGet}, \texttt{OnPost}).
+\begin{tableau}{Page}{Fonctionnement}
+\texttt{Index} (\texttt{/}) & Liste, filtres, tri, choix du pays, ajout au panier. \\
+\texttt{Panier} & Quantités, retrait, total, commande. \\
+\texttt{CreateProduit} & Formulaire validé puis enregistré. \\
+\end{tableau}
+
+\section{Panier et stock}
+Le panier est lié au visiteur par une session. À la commande, une transaction
+diminue le stock et vide le panier : tout réussit ou rien n'est modifié.
+
+\section{Devises}
+Le patron \emph{Strategy} définit chaque devise (MAD, EUR, USD) et le patron
+\emph{Factory} la choisit selon le pays.
+
+\section{Exécution}
+\begin{lstlisting}
+dotnet ef database update
+dotnet run --launch-profile https
+\end{lstlisting}
+
+\section{Conclusion}
+Ce TP a permis de maîtriser les Razor Pages, la validation, le mapping
+objet-relationnel et l'injection de dépendances.
+
+\end{document}
