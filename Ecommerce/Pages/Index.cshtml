@@ -2,21 +2,21 @@
 @model IndexModel
 @using Ecommerce.Patterns.Devise
 @{
-    ViewData["Title"] = "Accueil";
+    ViewData["Title"] = "Catalogue";
 }
 
-<div class="banniere text-white p-4 p-md-5 mb-4">
-    <h1 class="fw-bold">Équipez votre bureau</h1>
-    <p class="mb-0">Matériel informatique, prix en @Model.Devise.Code.</p>
+<div class="titre-page">
+    <h1>Catalogue</h1>
+    <span class="discret">@Model.Produits.Count produit(s)</span>
 </div>
 
 @if (Model.Message != null)
 {
-    <div class="alert alert-info">@Model.Message</div>
+    <div class="message" role="status">@Model.Message</div>
 }
 
-<form method="get" class="filtres row g-2 p-3 mb-4 mx-0 align-items-end">
-    <div class="col-md-2">
+<form method="get" class="filtres row g-3 mx-0 align-items-end">
+    <div class="col-6 col-md-3 col-lg-2 ps-0">
         <label class="form-label" for="pays">Pays</label>
         <select class="form-select" id="pays" name="pays">
             @foreach (var p in DeviseFactory.Pays)
@@ -25,79 +25,77 @@
             }
         </select>
     </div>
-    <div class="col-md-3">
-        <label class="form-label" for="motCle">Mot-clé</label>
+    <div class="col-6 col-md-5 col-lg-3">
+        <label class="form-label" for="motCle">Recherche</label>
         <input class="form-control" id="motCle" name="motCle" value="@Model.MotCle" />
     </div>
-    <div class="col-md-2">
-        <label class="form-label" for="prixMax">Prix max (@Model.Devise.Code)</label>
+    <div class="col-6 col-md-4 col-lg-2">
+        <label class="form-label" for="prixMax">Prix maximal (@Model.Devise.Code)</label>
         <input class="form-control" id="prixMax" name="prixMax" type="number" min="0" step="0.01" value="@Model.PrixMax" />
     </div>
-    <div class="col-md-2">
-        <label class="form-label" for="tri">Tri</label>
+    <div class="col-6 col-md-4 col-lg-2">
+        <label class="form-label" for="tri">Trier par</label>
         <select class="form-select" id="tri" name="tri">
             <option value="nom" selected="@(Model.Tri == "nom")">Nom</option>
             <option value="prix_asc" selected="@(Model.Tri == "prix_asc")">Prix croissant</option>
             <option value="prix_desc" selected="@(Model.Tri == "prix_desc")">Prix décroissant</option>
         </select>
     </div>
-    <div class="col-md-2 form-check">
-        <input class="form-check-input" type="checkbox" id="enStock" name="enStock" value="true" checked="@Model.EnStock" />
-        <label class="form-check-label" for="enStock">En stock</label>
+    <div class="col-6 col-md-4 col-lg-2">
+        <div class="form-check mb-1">
+            <input class="form-check-input" type="checkbox" id="enStock" name="enStock" value="true" checked="@Model.EnStock" />
+            <label class="form-check-label" for="enStock">En stock</label>
+        </div>
     </div>
-    <div class="col-md-1">
+    <div class="col-6 col-md-4 col-lg-1 pe-0">
         <button class="btn btn-primary w-100" type="submit">Filtrer</button>
     </div>
 </form>
 
-<div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-4">
+<div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 gx-4 gy-5">
     @foreach (var produit in Model.Produits)
     {
-        <div class="col">
-            <div class="card produit h-100">
-                <button type="button" class="vignette" data-bs-toggle="modal" data-bs-target="#zoom"
-                        data-nom="@produit.Nom" aria-label="Agrandir l'image : @produit.Nom">
-                    <img src="~/images/@produit.Image" alt="@produit.Nom" />
-                </button>
-                <div class="card-body d-flex flex-column">
-                    <h5 class="card-title">@produit.Nom</h5>
-                    <p class="card-text text-muted small flex-grow-1">@produit.Description</p>
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <span class="prix">@Model.Devise.Formater(Model.Devise.Convertir(produit.Prix))</span>
-                        @if (produit.Stock == 0)
-                        {
-                            <span class="badge text-bg-danger">Rupture</span>
-                        }
-                        else if (produit.Stock <= 5)
-                        {
-                            <span class="badge text-bg-warning">Stock : @produit.Stock</span>
-                        }
-                        else
-                        {
-                            <span class="badge text-bg-success">Stock : @produit.Stock</span>
-                        }
-                    </div>
-                    <form method="post" asp-page-handler="Ajouter" asp-route-id="@produit.Id"
-                          asp-route-motCle="@Model.MotCle" asp-route-prixMax="@Model.PrixMax"
-                          asp-route-enStock="@Model.EnStock" asp-route-tri="@Model.Tri">
-                        <button class="btn btn-primary w-100" type="submit" disabled="@(produit.Stock == 0)">Ajouter au panier</button>
-                    </form>
-                </div>
+        <article class="col d-flex flex-column">
+            <button type="button" class="vignette" data-bs-toggle="modal" data-bs-target="#zoom"
+                    data-nom="@produit.Nom" aria-label="Agrandir l'image : @produit.Nom">
+                <img src="~/images/@produit.Image" alt="@produit.Nom" />
+            </button>
+            <div class="d-flex justify-content-between gap-3 mt-3">
+                <h2 class="nom">@produit.Nom</h2>
+                <span class="prix">@Model.Devise.Formater(Model.Devise.Convertir(produit.Prix))</span>
             </div>
-        </div>
+            <p class="discret small mt-1 mb-2 flex-grow-1">@produit.Description</p>
+            @if (produit.Stock == 0)
+            {
+                <p class="etat alerte mb-2">Rupture de stock</p>
+            }
+            else if (produit.Stock <= 5)
+            {
+                <p class="etat alerte mb-2">Plus que @produit.Stock en stock</p>
+            }
+            else
+            {
+                <p class="etat mb-2">En stock : @produit.Stock</p>
+            }
+            <form method="post" asp-page-handler="Ajouter" asp-route-id="@produit.Id"
+                  asp-route-motCle="@Model.MotCle" asp-route-prixMax="@Model.PrixMax"
+                  asp-route-enStock="@Model.EnStock" asp-route-tri="@Model.Tri">
+                <button class="btn btn-contour w-100" type="submit" disabled="@(produit.Stock == 0)">Ajouter au panier</button>
+            </form>
+        </article>
     }
 </div>
 
 @if (Model.Produits.Count == 0)
 {
-    <p class="bloc p-4 text-center">Aucun produit ne correspond.</p>
+    <p class="vide">Aucun produit ne correspond à votre recherche.</p>
 }
 
 <div class="modal fade" id="zoom" tabindex="-1" aria-labelledby="zoomTitre" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="zoomTitre"></h5>
+                <h5 class="modal-title nom" id="zoomTitre"></h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
             </div>
             <img class="w-100" src="~/images/produit.svg" alt="" />

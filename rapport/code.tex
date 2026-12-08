@@ -667,21 +667,21 @@ Affichage.
 @model IndexModel
 @using Ecommerce.Patterns.Devise
 @{
-    ViewData["Title"] = "Accueil";
+    ViewData["Title"] = "Catalogue";
 }
 
-<div class="banniere text-white p-4 p-md-5 mb-4">
-    <h1 class="fw-bold">Équipez votre bureau</h1>
-    <p class="mb-0">Matériel informatique, prix en @Model.Devise.Code.</p>
+<div class="titre-page">
+    <h1>Catalogue</h1>
+    <span class="discret">@Model.Produits.Count produit(s)</span>
 </div>
 
 @if (Model.Message != null)
 {
-    <div class="alert alert-info">@Model.Message</div>
+    <div class="message" role="status">@Model.Message</div>
 }
 
-<form method="get" class="filtres row g-2 p-3 mb-4 mx-0 align-items-end">
-    <div class="col-md-2">
+<form method="get" class="filtres row g-3 mx-0 align-items-end">
+    <div class="col-6 col-md-3 col-lg-2 ps-0">
         <label class="form-label" for="pays">Pays</label>
         <select class="form-select" id="pays" name="pays">
             @foreach (var p in DeviseFactory.Pays)
@@ -690,79 +690,77 @@ Affichage.
             }
         </select>
     </div>
-    <div class="col-md-3">
-        <label class="form-label" for="motCle">Mot-clé</label>
+    <div class="col-6 col-md-5 col-lg-3">
+        <label class="form-label" for="motCle">Recherche</label>
         <input class="form-control" id="motCle" name="motCle" value="@Model.MotCle" />
     </div>
-    <div class="col-md-2">
-        <label class="form-label" for="prixMax">Prix max (@Model.Devise.Code)</label>
+    <div class="col-6 col-md-4 col-lg-2">
+        <label class="form-label" for="prixMax">Prix maximal (@Model.Devise.Code)</label>
         <input class="form-control" id="prixMax" name="prixMax" type="number" min="0" step="0.01" value="@Model.PrixMax" />
     </div>
-    <div class="col-md-2">
-        <label class="form-label" for="tri">Tri</label>
+    <div class="col-6 col-md-4 col-lg-2">
+        <label class="form-label" for="tri">Trier par</label>
         <select class="form-select" id="tri" name="tri">
             <option value="nom" selected="@(Model.Tri == "nom")">Nom</option>
             <option value="prix_asc" selected="@(Model.Tri == "prix_asc")">Prix croissant</option>
             <option value="prix_desc" selected="@(Model.Tri == "prix_desc")">Prix décroissant</option>
         </select>
     </div>
-    <div class="col-md-2 form-check">
-        <input class="form-check-input" type="checkbox" id="enStock" name="enStock" value="true" checked="@Model.EnStock" />
-        <label class="form-check-label" for="enStock">En stock</label>
+    <div class="col-6 col-md-4 col-lg-2">
+        <div class="form-check mb-1">
+            <input class="form-check-input" type="checkbox" id="enStock" name="enStock" value="true" checked="@Model.EnStock" />
+            <label class="form-check-label" for="enStock">En stock</label>
+        </div>
     </div>
-    <div class="col-md-1">
+    <div class="col-6 col-md-4 col-lg-1 pe-0">
         <button class="btn btn-primary w-100" type="submit">Filtrer</button>
     </div>
 </form>
 
-<div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-4">
+<div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 gx-4 gy-5">
     @foreach (var produit in Model.Produits)
     {
-        <div class="col">
-            <div class="card produit h-100">
-                <button type="button" class="vignette" data-bs-toggle="modal" data-bs-target="#zoom"
-                        data-nom="@produit.Nom" aria-label="Agrandir l'image : @produit.Nom">
-                    <img src="~/images/@produit.Image" alt="@produit.Nom" />
-                </button>
-                <div class="card-body d-flex flex-column">
-                    <h5 class="card-title">@produit.Nom</h5>
-                    <p class="card-text text-muted small flex-grow-1">@produit.Description</p>
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <span class="prix">@Model.Devise.Formater(Model.Devise.Convertir(produit.Prix))</span>
-                        @if (produit.Stock == 0)
-                        {
-                            <span class="badge text-bg-danger">Rupture</span>
-                        }
-                        else if (produit.Stock <= 5)
-                        {
-                            <span class="badge text-bg-warning">Stock : @produit.Stock</span>
-                        }
-                        else
-                        {
-                            <span class="badge text-bg-success">Stock : @produit.Stock</span>
-                        }
-                    </div>
-                    <form method="post" asp-page-handler="Ajouter" asp-route-id="@produit.Id"
-                          asp-route-motCle="@Model.MotCle" asp-route-prixMax="@Model.PrixMax"
-                          asp-route-enStock="@Model.EnStock" asp-route-tri="@Model.Tri">
-                        <button class="btn btn-primary w-100" type="submit" disabled="@(produit.Stock == 0)">Ajouter au panier</button>
-                    </form>
-                </div>
+        <article class="col d-flex flex-column">
+            <button type="button" class="vignette" data-bs-toggle="modal" data-bs-target="#zoom"
+                    data-nom="@produit.Nom" aria-label="Agrandir l'image : @produit.Nom">
+                <img src="~/images/@produit.Image" alt="@produit.Nom" />
+            </button>
+            <div class="d-flex justify-content-between gap-3 mt-3">
+                <h2 class="nom">@produit.Nom</h2>
+                <span class="prix">@Model.Devise.Formater(Model.Devise.Convertir(produit.Prix))</span>
             </div>
-        </div>
+            <p class="discret small mt-1 mb-2 flex-grow-1">@produit.Description</p>
+            @if (produit.Stock == 0)
+            {
+                <p class="etat alerte mb-2">Rupture de stock</p>
+            }
+            else if (produit.Stock <= 5)
+            {
+                <p class="etat alerte mb-2">Plus que @produit.Stock en stock</p>
+            }
+            else
+            {
+                <p class="etat mb-2">En stock : @produit.Stock</p>
+            }
+            <form method="post" asp-page-handler="Ajouter" asp-route-id="@produit.Id"
+                  asp-route-motCle="@Model.MotCle" asp-route-prixMax="@Model.PrixMax"
+                  asp-route-enStock="@Model.EnStock" asp-route-tri="@Model.Tri">
+                <button class="btn btn-contour w-100" type="submit" disabled="@(produit.Stock == 0)">Ajouter au panier</button>
+            </form>
+        </article>
     }
 </div>
 
 @if (Model.Produits.Count == 0)
 {
-    <p class="bloc p-4 text-center">Aucun produit ne correspond.</p>
+    <p class="vide">Aucun produit ne correspond à votre recherche.</p>
 }
 
 <div class="modal fade" id="zoom" tabindex="-1" aria-labelledby="zoomTitre" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="zoomTitre"></h5>
+                <h5 class="modal-title nom" id="zoomTitre"></h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
             </div>
             <img class="w-100" src="~/images/produit.svg" alt="" />
@@ -858,58 +856,71 @@ Affichage.
     ViewData["Title"] = "Panier";
 }
 
-<h1 class="fw-bold mb-3">Mon panier</h1>
+<div class="titre-page">
+    <h1>Panier</h1>
+    <a class="lien discret" asp-page="/Index">Continuer les achats</a>
+</div>
 
 @if (Model.Message != null)
 {
-    <div class="alert alert-info">@Model.Message</div>
+    <div class="message" role="status">@Model.Message</div>
 }
 
 @if (Model.Panier.Lignes.Count == 0)
 {
-    <p class="bloc p-4 text-center">Votre panier est vide.</p>
+    <p class="vide">Votre panier est vide.</p>
 }
 else
 {
-    <div class="bloc p-3 table-responsive">
-    <table class="table align-middle mb-0">
-        <thead>
-            <tr><th>Produit</th><th>Prix unitaire</th><th>Quantité</th><th>Stock disponible</th><th>Sous-total</th><th></th></tr>
-        </thead>
-        <tbody>
-            @foreach (var ligne in Model.Panier.Lignes)
-            {
-                var prix = Model.Devise.Convertir(ligne.Produit!.Prix);
-                <tr>
-                    <td><img class="miniature me-2" src="~/images/@ligne.Produit.Image" alt="" />@ligne.Produit.Nom</td>
-                    <td>@Model.Devise.Formater(prix)</td>
-                    <td>
-                        <form method="post" asp-page-handler="Modifier" asp-route-id="@ligne.Id" class="d-flex gap-2">
-                            <input class="form-control w-auto" type="number" name="quantite" min="1" max="30" value="@ligne.Quantite" required />
-                            <button class="btn btn-outline-primary" type="submit">Modifier</button>
-                        </form>
-                    </td>
-                    <td>@ligne.Produit.Stock</td>
-                    <td>@Model.Devise.Formater(prix * ligne.Quantite)</td>
-                    <td>
-                        <form method="post" asp-page-handler="Retirer" asp-route-id="@ligne.Id">
-                            <button class="btn btn-outline-danger" type="submit">Retirer</button>
-                        </form>
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
-    </div>
-    <div class="bloc p-3 my-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-    <h4 class="mb-0">Total : <span class="prix">@Model.Devise.Formater(Model.Total)</span></h4>
-    <form method="post" asp-page-handler="Commander" class="mb-0">
-        <button class="btn btn-primary btn-lg" type="submit">Commander</button>
-    </form>
+    <div class="row g-4">
+        <div class="col-lg-9 table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr><th>Produit</th><th>Prix unitaire</th><th>Quantité</th><th>Stock</th><th class="text-end">Sous-total</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var ligne in Model.Panier.Lignes)
+                    {
+                        var prix = Model.Devise.Convertir(ligne.Produit!.Prix);
+                        <tr>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <img class="miniature" src="~/images/@ligne.Produit.Image" alt="" />
+                                    <div>
+                                        <div class="nom">@ligne.Produit.Nom</div>
+                                        <form method="post" asp-page-handler="Retirer" asp-route-id="@ligne.Id">
+                                            <button class="btn-texte" type="submit">Retirer</button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="prix">@Model.Devise.Formater(prix)</td>
+                            <td>
+                                <form method="post" asp-page-handler="Modifier" asp-route-id="@ligne.Id" class="d-flex align-items-center gap-2">
+                                    <input class="form-control quantite" type="number" name="quantite" min="1" max="30" value="@ligne.Quantite" aria-label="Quantité" required />
+                                    <button class="btn-texte" type="submit">Modifier</button>
+                                </form>
+                            </td>
+                            <td class="discret">@ligne.Produit.Stock</td>
+                            <td class="prix text-end">@Model.Devise.Formater(prix * ligne.Quantite)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="col-lg-3">
+            <div class="resume">
+                <div class="d-flex justify-content-between mb-3">
+                    <span>Total</span>
+                    <strong class="prix">@Model.Devise.Formater(Model.Total)</strong>
+                </div>
+                <form method="post" asp-page-handler="Commander">
+                    <button class="btn btn-primary w-100" type="submit">Commander</button>
+                </form>
+            </div>
+        </div>
     </div>
 }
-
-<a class="btn btn-outline-secondary" asp-page="/Index">Continuer les achats</a>
 
 \end{lstlisting}
 \subsection{\texttt{Ecommerce/Pages/Panier.cshtml.cs}}
@@ -978,10 +989,12 @@ Affichage.
     ViewData["Title"] = "Nouveau produit";
 }
 
-<h1 class="fw-bold mb-3 text-center">Nouveau produit</h1>
+<div class="titre-page">
+    <h1>Nouveau produit</h1>
+</div>
 
-<div class="row justify-content-center">
-    <div class="col-md-7 col-lg-5 bloc p-4">
+<div class="row">
+    <div class="col-md-7 col-lg-5">
         <form method="post">
             <div asp-validation-summary="ModelOnly" class="text-danger"></div>
             <div class="mb-3">
@@ -1015,9 +1028,9 @@ Affichage.
                     <option value="webcam.svg">Webcam</option>
                 </select>
                 <span asp-validation-for="Produit.Image" class="text-danger"></span>
-                <img id="apercu" class="d-block mx-auto w-50 rounded mt-2" src="~/images/produit.svg" alt="Aperçu" />
+                <img id="apercu" class="d-block w-50 mt-2" src="~/images/produit.svg" alt="Aperçu" />
             </div>
-            <button type="submit" class="btn btn-primary w-100">Enregistrer</button>
+            <button type="submit" class="btn btn-primary px-4">Enregistrer</button>
         </form>
     </div>
 </div>
@@ -1066,6 +1079,9 @@ public class CreateProduitModel : PageModel
 \subsection{\texttt{Ecommerce/Pages/Shared/\_Layout.cshtml}}
 Mise en page commune.
 \begin{lstlisting}[language={HTML}]
+@{
+    var page = ViewContext.RouteData.Values["page"]?.ToString();
+}
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -1077,29 +1093,23 @@ Mise en page commune.
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body class="d-flex flex-column min-vh-100">
-    <nav class="navbar navbar-expand-sm navbar-dark barre sticky-top">
-        <div class="container">
-            <a class="navbar-brand fw-bold" asp-page="/Index">Ecommerce</a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu"
-                    aria-controls="menu" aria-expanded="false" aria-label="Ouvrir le menu">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="menu">
-                <ul class="navbar-nav ms-auto">
-                    <li class="nav-item"><a class="nav-link" asp-page="/Index">Boutique</a></li>
-                    <li class="nav-item"><a class="nav-link" asp-page="/CreateProduit">Nouveau produit</a></li>
-                    <li class="nav-item"><a class="nav-link" asp-page="/Panier">Panier</a></li>
-                </ul>
-            </div>
+    <header class="entete">
+        <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+            <a class="marque" asp-page="/Index">Ecommerce</a>
+            <nav class="d-flex gap-4" aria-label="Navigation principale">
+                <a asp-page="/Index" class="@(page == "/Index" ? "actif" : null)">Catalogue</a>
+                <a asp-page="/CreateProduit" class="@(page == "/CreateProduit" ? "actif" : null)">Nouveau produit</a>
+                <a asp-page="/Panier" class="@(page == "/Panier" ? "actif" : null)">Panier</a>
+            </nav>
         </div>
-    </nav>
+    </header>
 
     <main class="container py-4 flex-grow-1">
         @RenderBody()
     </main>
 
-    <footer class="barre text-white-50 text-center py-3">
-        &copy; 2026 Ecommerce - ILISI 2
+    <footer class="pied py-3">
+        <div class="container">&copy; 2026 Ecommerce</div>
     </footer>
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
@@ -1115,54 +1125,77 @@ Mise en page commune.
 \subsection{\texttt{Ecommerce/wwwroot/css/site.css}}
 Style du site et de la galerie.
 \begin{lstlisting}
-:root { --principal: #4f46e5; --fonce: #1e1b4b; }
-
-body { background: #f5f6fb; }
-
-.barre { background: var(--fonce); }
-
-.banniere {
-  background: linear-gradient(120deg, var(--principal), #9333ea);
-  border-radius: 1rem;
+:root {
+  --encre: #161616;
+  --gris: #6b6b6b;
+  --ligne: #e4e4e2;
+  --fond-image: #f4f4f2;
 }
 
-.filtres, .bloc {
-  background: #fff;
-  border-radius: 1rem;
-  box-shadow: 0 2px 12px rgba(30, 27, 75, .07);
+body {
+  color: var(--encre);
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: .95rem;
 }
+
+h1 { font-size: 1.6rem; font-weight: 600; letter-spacing: -.01em; margin: 0; }
+
+/* En-tête et pied de page */
+.entete { border-bottom: 1px solid var(--ligne); }
+.marque { font-weight: 700; letter-spacing: .18em; text-transform: uppercase; font-size: .9rem; }
+.entete a, .lien { color: var(--encre); text-decoration: none; }
+.entete nav a { color: var(--gris); }
+.entete nav a:hover, .entete nav a.actif { color: var(--encre); }
+.entete nav a.actif { border-bottom: 1px solid var(--encre); }
+.pied { border-top: 1px solid var(--ligne); color: var(--gris); font-size: .8rem; }
+
+.titre-page { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 1.5rem; }
+.discret { color: var(--gris); }
+
+/* Formulaires et boutons */
+.form-control, .form-select, .btn { border-radius: 2px; font-size: .9rem; }
+.form-control, .form-select { border-color: var(--ligne); }
+.form-control:focus, .form-select:focus, .form-check-input:focus { border-color: var(--encre); box-shadow: 0 0 0 1px var(--encre); }
+.form-check-input:checked { background-color: var(--encre); border-color: var(--encre); }
+.form-label { color: var(--gris); font-size: .78rem; margin-bottom: .25rem; }
+
+.btn:focus-visible { outline: 2px solid var(--encre); outline-offset: 2px; }
+.btn-primary {
+  --bs-btn-bg: var(--encre); --bs-btn-border-color: var(--encre);
+  --bs-btn-hover-bg: #3a3a3a; --bs-btn-hover-border-color: #3a3a3a;
+  --bs-btn-active-bg: #000; --bs-btn-active-border-color: #000;
+  --bs-btn-disabled-bg: #bdbdbb; --bs-btn-disabled-border-color: #bdbdbb;
+}
+.btn-contour {
+  --bs-btn-color: var(--encre); --bs-btn-border-color: var(--encre);
+  --bs-btn-hover-color: #fff; --bs-btn-hover-bg: var(--encre); --bs-btn-hover-border-color: var(--encre);
+  --bs-btn-active-color: #fff; --bs-btn-active-bg: #000;
+  --bs-btn-disabled-color: #9a9a98; --bs-btn-disabled-border-color: var(--ligne);
+}
+.btn-texte { border: 0; background: none; padding: 0; color: var(--gris); text-decoration: underline; font-size: .85rem; }
+.btn-texte:hover { color: var(--encre); }
+
+.message { border: 1px solid var(--ligne); border-left: 3px solid var(--encre); padding: .65rem 1rem; margin-bottom: 1.5rem; }
+
+.filtres { border-top: 1px solid var(--ligne); border-bottom: 1px solid var(--ligne); padding: 1rem 0; margin-bottom: 2rem; }
 
 /* Galerie */
-.produit {
-  border: 0;
-  border-radius: 1rem;
-  overflow: hidden;
-  box-shadow: 0 2px 12px rgba(30, 27, 75, .08);
-  transition: transform .2s, box-shadow .2s;
-}
-.produit:hover { transform: translateY(-4px); box-shadow: 0 12px 28px rgba(30, 27, 75, .18); }
+.vignette { display: block; width: 100%; border: 0; padding: 0; background: var(--fond-image); cursor: zoom-in; }
+.vignette img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.nom { font-size: .98rem; font-weight: 600; margin: 0; }
+.prix { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.etat { font-size: .8rem; color: var(--gris); }
+.etat.alerte { color: #9a3412; }
 
-.vignette { border: 0; padding: 0; overflow: hidden; cursor: zoom-in; }
-.vignette img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; transition: transform .3s; }
-.produit:hover .vignette img { transform: scale(1.06); }
+/* Panier */
+.table > :not(caption) > * > * { padding: 1rem .5rem; border-color: var(--ligne); }
+.table th { color: var(--gris); font-weight: 400; font-size: .78rem; }
+.miniature { width: 72px; height: 54px; object-fit: cover; margin-right: .75rem; }
+.quantite { width: 5rem; }
+.resume { border: 1px solid var(--ligne); padding: 1.25rem; }
+.vide { border: 1px solid var(--ligne); padding: 3rem 1rem; text-align: center; }
 
-.miniature { width: 72px; height: 54px; object-fit: cover; border-radius: .5rem; }
-
-.prix { color: var(--principal); font-size: 1.35rem; font-weight: 700; }
-
-.btn-primary {
-  --bs-btn-bg: var(--principal);
-  --bs-btn-border-color: var(--principal);
-  --bs-btn-hover-bg: #4338ca;
-  --bs-btn-hover-border-color: #4338ca;
-  --bs-btn-active-bg: #3730a3;
-  --bs-btn-disabled-bg: #a5b4fc;
-  --bs-btn-disabled-border-color: #a5b4fc;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .produit, .vignette img { transition: none; }
-}
+.modal-content { border-radius: 2px; }
 
 \end{lstlisting}
 \subsection{\texttt{Ecommerce/wwwroot/js/site.js}}

@@ -1,3 +1,6 @@
+@{
+    var page = ViewContext.RouteData.Values["page"]?.ToString();
+}
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -9,29 +12,23 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body class="d-flex flex-column min-vh-100">
-    <nav class="navbar navbar-expand-sm navbar-dark barre sticky-top">
-        <div class="container">
-            <a class="navbar-brand fw-bold" asp-page="/Index">🛍️ Ecommerce</a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu"
-                    aria-controls="menu" aria-expanded="false" aria-label="Ouvrir le menu">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="menu">
-                <ul class="navbar-nav ms-auto">
-                    <li class="nav-item"><a class="nav-link" asp-page="/Index">Boutique</a></li>
-                    <li class="nav-item"><a class="nav-link" asp-page="/CreateProduit">Nouveau produit</a></li>
-                    <li class="nav-item"><a class="nav-link" asp-page="/Panier">🛒 Panier</a></li>
-                </ul>
-            </div>
+    <header class="entete">
+        <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+            <a class="marque" asp-page="/Index">Ecommerce</a>
+            <nav class="d-flex gap-4" aria-label="Navigation principale">
+                <a asp-page="/Index" class="@(page == "/Index" ? "actif" : null)">Catalogue</a>
+                <a asp-page="/CreateProduit" class="@(page == "/CreateProduit" ? "actif" : null)">Nouveau produit</a>
+                <a asp-page="/Panier" class="@(page == "/Panier" ? "actif" : null)">Panier</a>
+            </nav>
         </div>
-    </nav>
+    </header>
 
     <main class="container py-4 flex-grow-1">
         @RenderBody()
     </main>
 
-    <footer class="barre text-white-50 text-center py-3">
-        &copy; 2026 Ecommerce - ILISI 2
+    <footer class="pied py-3">
+        <div class="container">&copy; 2026 Ecommerce</div>
     </footer>
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
