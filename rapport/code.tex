@@ -1,0 +1,1292 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage[margin=1.6cm]{geometry}
+\usepackage{lmodern}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{bleu}{RGB}{0,70,140}
+\definecolor{fond}{RGB}{246,247,249}
+
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  backgroundcolor=\color{fond},
+  commentstyle=\color{bleu},
+  keywordstyle=\bfseries,
+  frame=leftline, framerule=1.5pt, rulecolor=\color{bleu},
+  xleftmargin=8pt,
+  breaklines=true, columns=fullflexible, keepspaces=true, showstringspaces=false,
+  literate={é}{{\'e}}1 {è}{{\`e}}1 {ê}{{\^e}}1 {à}{{\`a}}1 {â}{{\^a}}1 {ç}{{\c{c}}}1
+           {ô}{{\^o}}1 {î}{{\^i}}1 {ù}{{\`u}}1 {û}{{\^u}}1 {É}{{\'E}}1
+           {«}{{\guillemotleft}}1 {»}{{\guillemotright}}1 {€}{{\texteuro}}1 {©}{{\textcopyright}}1
+}
+
+\begin{document}
+
+{\Large\bfseries\color{bleu} Code source du projet \texttt{Ecommerce}\par}
+\textbf{ERRAMI Youssef} \hfill ILISI 2 -- Développement .NET -- 2026\par
+{\color{bleu}\hrule height 1pt}
+\tableofcontents
+
+\section{Démarrage et configuration}
+\subsection{\texttt{Ecommerce/Program.cs}}
+Enregistre les services et démarre l'application.
+\begin{lstlisting}[language={[Sharp]C}]
+using System.Globalization;
+using Ecommerce.Data;
+using Ecommerce.Patterns.Devise;
+using Ecommerce.Services;
+using Microsoft.EntityFrameworkCore;
+
+// Même format des nombres (point décimal) sur toutes les machines
+CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddRazorPages();
+
+// Connexion à SQL Server
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("EcommerceDb")));
+
+// Cache : Redis si une adresse est configurée, sinon mémoire de l'application
+var redis = builder.Configuration.GetConnectionString("Redis");
+if (string.IsNullOrWhiteSpace(redis))
+{
+    builder.Services.AddDistributedMemoryCache();
+}
+else
+{
+    builder.Services.AddStackExchangeRedisCache(options =>
+    {
+        options.Configuration = redis;
+        options.InstanceName = "Ecommerce:";
+    });
+}
+
+// Sessions (stockées dans ce cache) : mémorisent le panier et le pays de chaque visiteur
+builder.Services.AddSession(options =>
+{
+    options.IdleTimeout = TimeSpan.FromHours(2);
+    options.Cookie.HttpOnly = true;
+    options.Cookie.IsEssential = true;
+});
+
+// Injection de dépendances : interface -> classe concrète
+// Scoped = une instance par requête ; Singleton = une seule pour toute l'application
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IProduitService, ProduitService>();
+builder.Services.AddScoped<IPanierService, PanierService>();
+builder.Services.AddSingleton<DeviseFactory>();
+
+var app = builder.Build();
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Error");
+    app.UseHsts();
+}
+
+app.UseHttpsRedirection();
+app.UseRouting();
+app.UseSession();
+app.UseAuthorization();
+app.MapStaticAssets();
+app.MapRazorPages().WithStaticAssets();
+
+app.Run();
+
+\end{lstlisting}
+\subsection{\texttt{Ecommerce/appsettings.json}}
+Adresses de SQL Server et de Redis.
+\begin{lstlisting}
+{
+  "ConnectionStrings": {
+    "EcommerceDb": "Server=(localdb)\\MSSQLLocalDB;Database=EcommerceDb;Trusted_Connection=True;TrustServerCertificate=True",
+    "Redis": "127.0.0.1:6379,abortConnect=false,connectTimeout=1000,syncTimeout=1000,asyncTimeout=1000"
+  },
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "AllowedHosts": "*"
+}
+
+\end{lstlisting}
+\subsection{\texttt{Ecommerce/Ecommerce.csproj}}
+Version .NET et paquets.
+\begin{lstlisting}[language={XML}]
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.*" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="10.*">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="10.*" />
+  </ItemGroup>
+
+</Project>
+
+\end{lstlisting}
+
+\section{Modèles}
+\subsection{\texttt{Ecommerce/Models/Produit.cs}}
+Un produit et ses règles de validation.
+\begin{lstlisting}[language={[Sharp]C}]
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+
+namespace Ecommerce.Models;
+
+public class Produit
+{
+    public int Id { get; set; }
+
+    [Required(ErrorMessage = "Le nom est obligatoire.")]
+    [StringLength(80, MinimumLength = 2, ErrorMessage = "Le nom doit contenir entre 2 et 80 caractères.")]
+    public string Nom { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "La description est obligatoire.")]
+    [StringLength(300, ErrorMessage = "300 caractères au maximum.")]
+    public string Description { get; set; } = string.Empty;
+
+    // Prix de référence en dirhams (MAD)
+    [Display(Name = "Prix (MAD)")]
+    [Range(1, 1000000, ErrorMessage = "Le prix doit être compris entre 1 et 1 000 000.")]
+    [Column(TypeName = "decimal(18, 2)")]
+    public decimal Prix { get; set; }
+
+    [Range(0, 100000, ErrorMessage = "Le stock doit être compris entre 0 et 100 000.")]
+    public int Stock { get; set; }
+
+    // Nom du fichier dans wwwroot/images
+    [AllowedValues("produit.svg", "clavier.svg", "souris.svg", "ecran.svg", "casque.svg", "webcam.svg",
+        ErrorMessage = "Image inconnue.")]
+    [StringLength(60)]
+    public string Image { get; set; } = "produit.svg";
+}
+
+\end{lstlisting}
+\subsection{\texttt{Ecommerce/Models/Panier.cs}}
+Le panier d'un visiteur.
+\begin{lstlisting}[language={[Sharp]C}]
+using System.ComponentModel.DataAnnotations;
+
+namespace Ecommerce.Models;
+
+public class Panier
+{
+    public int Id { get; set; }
+
+    // Identifie le visiteur (valeur gardée dans sa session)
+    [Required]
+    [StringLength(36)]
+    public string SessionId { get; set; } = string.Empty;
+
+    public List<LignePanier> Lignes { get; set; } = new();
+}
+
+\end{lstlisting}
+\subsection{\texttt{Ecommerce/Models/LignePanier.cs}}
+Un produit du panier avec sa quantité.
+\begin{lstlisting}[language={[Sharp]C}]
+using System.ComponentModel.DataAnnotations;
+
+namespace Ecommerce.Models;
+
+public class LignePanier : IValidatableObject
+{
+    public const int QuantiteMax = 30;
+
+    public int Id { get; set; }
+
+    public int PanierId { get; set; }
+    public Panier? Panier { get; set; }
+
+    public int ProduitId { get; set; }
+    public Produit? Produit { get; set; }
+
+    [Range(1, QuantiteMax, ErrorMessage = "La quantité doit être comprise entre 1 et 30.")]
+    public int Quantite { get; set; }
+
+    // Vérification du stock
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (Produit != null && Quantite > Produit.Stock)
+        {
+            yield return new ValidationResult(
+                $"Stock insuffisant pour « {Produit.Nom} » : {Produit.Stock} disponible(s).",
+                new[] { nameof(Quantite) });
+        }
+    }
+}
+
+\end{lstlisting}
+
+\section{Accès aux données (mapping objet-relationnel)}
+\subsection{\texttt{Ecommerce/Data/AppDbContext.cs}}
+Tables, relations, données de départ et validation.
+\begin{lstlisting}[language={[Sharp]C}]
+using System.ComponentModel.DataAnnotations;
+using Ecommerce.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace Ecommerce.Data;
+
+public class AppDbContext : DbContext
+{
+    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
+
+    public DbSet<Produit> Produits => Set<Produit>();
+    public DbSet<Panier> Paniers => Set<Panier>();
+    public DbSet<LignePanier> LignesPanier => Set<LignePanier>();
+
+    // Mapping objet-relationnel : classe -> table, propriété -> colonne
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Produit>(e =>
+        {
+            e.ToTable("Produits");                       // classe Produit -> table Produits
+            e.HasKey(p => p.Id);                         // clé primaire
+            e.Property(p => p.Nom).HasMaxLength(80).IsRequired();
+            e.Property(p => p.Description).HasMaxLength(300).IsRequired();
+            e.Property(p => p.Prix).HasColumnType("decimal(18, 2)");
+            e.Property(p => p.Image).HasMaxLength(60).IsRequired().HasDefaultValue("produit.svg");
+        });
+
+        modelBuilder.Entity<Panier>(e =>
+        {
+            e.ToTable("Paniers");
+            e.HasKey(p => p.Id);
+            e.Property(p => p.SessionId).HasMaxLength(36).IsRequired();
+            e.HasIndex(p => p.SessionId).IsUnique();     // un seul panier par session
+        });
+
+        modelBuilder.Entity<LignePanier>(e =>
+        {
+            e.ToTable("LignesPanier");
+            e.HasKey(l => l.Id);
+
+            // Relation 1-N : un panier a plusieurs lignes (clé étrangère PanierId)
+            e.HasOne(l => l.Panier).WithMany(p => p.Lignes).HasForeignKey(l => l.PanierId);
+
+            // Relation 1-N : un produit apparaît dans plusieurs lignes (clé étrangère ProduitId)
+            e.HasOne(l => l.Produit).WithMany().HasForeignKey(l => l.ProduitId);
+        });
+
+        // Produits de départ
+        modelBuilder.Entity<Produit>().HasData(
+            new Produit { Id = 1, Nom = "Clavier mécanique", Description = "Clavier rétroéclairé AZERTY.", Prix = 450m, Stock = 15, Image = "clavier.svg" },
+            new Produit { Id = 2, Nom = "Souris sans fil", Description = "Souris optique Bluetooth.", Prix = 150m, Stock = 40, Image = "souris.svg" },
+            new Produit { Id = 3, Nom = "Écran 24 pouces", Description = "Écran Full HD.", Prix = 1400m, Stock = 5, Image = "ecran.svg" },
+            new Produit { Id = 4, Nom = "Casque audio", Description = "Casque avec micro intégré.", Prix = 300m, Stock = 0, Image = "casque.svg" });
+    }
+
+    // Bloque toute donnée invalide avant l'enregistrement
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        Valider();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        Valider();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private void Valider()
+    {
+        var entrees = ChangeTracker.Entries()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified)
+            .ToList();
+
+        foreach (var entree in entrees)
+        {
+            // Le produit doit être chargé pour pouvoir vérifier le stock
+            if (entree.Entity is LignePanier ligne && ligne.Produit == null)
+            {
+                ligne.Produit = Produits.Find(ligne.ProduitId);
+            }
+
+            Validator.ValidateObject(entree.Entity, new ValidationContext(entree.Entity), validateAllProperties: true);
+        }
+    }
+}
+
+\end{lstlisting}
+
+\section{Services (injection de dépendances)}
+\subsection{\texttt{Ecommerce/Services/IProduitService.cs}}
+Contrat du catalogue.
+\begin{lstlisting}[language={[Sharp]C}]
+using Ecommerce.Models;
+
+namespace Ecommerce.Services;
+
+public interface IProduitService
+{
+    Task<List<Produit>> ObtenirTousAsync();
+    Task AjouterAsync(Produit produit);
+    Task ViderCacheAsync();
+}
+
+\end{lstlisting}
+\subsection{\texttt{Ecommerce/Services/ProduitService.cs}}
+Catalogue avec cache Redis.
+\begin{lstlisting}[language={[Sharp]C}]
+using System.Text.Json;
+using Ecommerce.Data;
+using Ecommerce.Models;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Distributed;
+
+namespace Ecommerce.Services;
+
+// Catalogue avec cache (stratégie "cache-aside") :
+// on lit le cache ; s'il est vide, on lit SQL Server puis on remplit le cache.
+public class ProduitService : IProduitService
+{
+    public const string CleCache = "produits";
+
+    private readonly AppDbContext _context;
+    private readonly IDistributedCache _cache;
+    private readonly ILogger<ProduitService> _logger;
+
+    // Les dépendances sont fournies par le conteneur (injection par constructeur)
+    public ProduitService(AppDbContext context, IDistributedCache cache, ILogger<ProduitService> logger)
+    {
+        _context = context;
+        _cache = cache;
+        _logger = logger;
+    }
+
+    public async Task<List<Produit>> ObtenirTousAsync()
+    {
+        try
+        {
+            var json = await _cache.GetStringAsync(CleCache);
+            if (json != null)
+                return JsonSerializer.Deserialize<List<Produit>>(json)!;   // trouvé dans le cache
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Cache indisponible (lecture) : {Message}", ex.Message);
+        }
+
+        var produits = await _context.Produits.AsNoTracking().ToListAsync();   // lecture SQL
+
+        try
+        {
+            await _cache.SetStringAsync(CleCache, JsonSerializer.Serialize(produits),
+                new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5) });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Cache indisponible (écriture) : {Message}", ex.Message);
+        }
+
+        return produits;
+    }
+
+    public async Task AjouterAsync(Produit produit)
+    {
+        _context.Produits.Add(produit);
+        await _context.SaveChangesAsync();
+        await ViderCacheAsync();
+    }
+
+    // A appeler après chaque modification, pour ne pas afficher d'anciennes données
+    public async Task ViderCacheAsync()
+    {
+        try
+        {
+            await _cache.RemoveAsync(CleCache);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Cache indisponible (suppression) : {Message}", ex.Message);
+        }
+    }
+}
+
+\end{lstlisting}
+\subsection{\texttt{Ecommerce/Services/IPanierService.cs}}
+Contrat du panier.
+\begin{lstlisting}[language={[Sharp]C}]
+using Ecommerce.Models;
+
+namespace Ecommerce.Services;
+
+// Les méthodes qui retournent un texte donnent un message d'erreur, ou null si tout va bien
+public interface IPanierService
+{
+    Task<Panier> ObtenirAsync();
+    Task<string?> AjouterAsync(int produitId);
+    Task<string?> ModifierQuantiteAsync(int ligneId, int quantite);
+    Task RetirerAsync(int ligneId);
+    Task<string?> CommanderAsync();
+}
+
+\end{lstlisting}
+\subsection{\texttt{Ecommerce/Services/PanierService.cs}}
+Panier, commande et stock.
+\begin{lstlisting}[language={[Sharp]C}]
+using Ecommerce.Data;
+using Ecommerce.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace Ecommerce.Services;
+
+public class PanierService : IPanierService
+{
+    private const string CleSession = "PanierSessionId";
+
+    private readonly AppDbContext _context;
+    private readonly IHttpContextAccessor _accessor;
+    private readonly IProduitService _produitService;
+
+    public PanierService(AppDbContext context, IHttpContextAccessor accessor, IProduitService produitService)
+    {
+        _context = context;
+        _accessor = accessor;
+        _produitService = produitService;
+    }
+
+    private ISession Session => _accessor.HttpContext!.Session;
+
+    // Le panier lit toujours SQL Server (pas le cache) : le stock est à jour
+    public async Task<Panier> ObtenirAsync()
+    {
+        var sessionId = Session.GetString(CleSession);
+        var panier = await _context.Paniers
+            .Include(p => p.Lignes).ThenInclude(l => l.Produit)
+            .FirstOrDefaultAsync(p => p.SessionId == sessionId);
+
+        return panier ?? new Panier();
+    }
+
+    public async Task<string?> AjouterAsync(int produitId)
+    {
+        var produit = await _context.Produits.FindAsync(produitId);
+        if (produit == null) return "Produit introuvable.";
+
+        var panier = await ObtenirAsync();
+        var ligne = panier.Lignes.FirstOrDefault(l => l.ProduitId == produitId);
+        var quantite = (ligne?.Quantite ?? 0) + 1;
+
+        var erreur = Verifier(produit, quantite);
+        if (erreur != null) return erreur;
+
+        if (panier.Id == 0)
+        {
+            panier.SessionId = Guid.NewGuid().ToString();
+            Session.SetString(CleSession, panier.SessionId);
+            _context.Paniers.Add(panier);
+        }
+
+        if (ligne == null)
+        {
+            panier.Lignes.Add(new LignePanier { ProduitId = produitId, Produit = produit, Quantite = quantite });
+        }
+        else
+        {
+            ligne.Quantite = quantite;
+        }
+
+        await _context.SaveChangesAsync();
+        return null;
+    }
+
+    public async Task<string?> ModifierQuantiteAsync(int ligneId, int quantite)
+    {
+        // La recherche se fait dans le panier du visiteur uniquement
+        var ligne = (await ObtenirAsync()).Lignes.FirstOrDefault(l => l.Id == ligneId);
+        if (ligne == null) return "Article introuvable.";
+
+        var erreur = Verifier(ligne.Produit!, quantite);
+        if (erreur != null) return erreur;
+
+        ligne.Quantite = quantite;
+        await _context.SaveChangesAsync();
+        return null;
+    }
+
+    public async Task RetirerAsync(int ligneId)
+    {
+        var ligne = (await ObtenirAsync()).Lignes.FirstOrDefault(l => l.Id == ligneId);
+        if (ligne == null) return;
+
+        _context.LignesPanier.Remove(ligne);
+        await _context.SaveChangesAsync();
+    }
+
+    // Commande : diminue le stock puis vide le panier, tout ou rien (transaction)
+    public async Task<string?> CommanderAsync()
+    {
+        var panier = await ObtenirAsync();
+        if (panier.Lignes.Count == 0) return "Votre panier est vide.";
+
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        foreach (var ligne in panier.Lignes)
+        {
+            int produitId = ligne.ProduitId, quantite = ligne.Quantite;
+
+            var erreur = Verifier(ligne.Produit!, quantite);
+            if (erreur != null) return erreur;
+
+            // UPDATE ... SET Stock = Stock - quantite WHERE Id = ... AND Stock >= quantite
+            // La condition empêche un stock négatif si deux clients commandent en même temps
+            var modifies = await _context.Produits
+                .Where(p => p.Id == produitId && p.Stock >= quantite)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.Stock, p => p.Stock - quantite));
+
+            if (modifies == 0)   // sortie sans Commit : tout est annulé
+                return $"Stock insuffisant pour « {ligne.Produit!.Nom} ».";
+        }
+
+        _context.LignesPanier.RemoveRange(panier.Lignes);
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return "Ce panier vient d'être modifié ou déjà commandé.";
+        }
+        await transaction.CommitAsync();
+
+        await _produitService.ViderCacheAsync();   // le stock a changé
+        return null;
+    }
+
+    private static string? Verifier(Produit produit, int quantite)
+    {
+        if (quantite < 1 || quantite > LignePanier.QuantiteMax)
+            return $"La quantité doit être comprise entre 1 et {LignePanier.QuantiteMax}.";
+        if (quantite > produit.Stock)
+            return $"Stock insuffisant pour « {produit.Nom} » : {produit.Stock} disponible(s).";
+        return null;
+    }
+}
+
+\end{lstlisting}
+
+\section{Devises (Strategy et Factory)}
+\subsection{\texttt{Ecommerce/Patterns/Devise/IDeviseStrategy.cs}}
+Contrat d'une devise.
+\begin{lstlisting}[language={[Sharp]C}]
+namespace Ecommerce.Patterns.Devise;
+
+// Pattern Strategy : une façon de convertir et d'afficher les prix par devise.
+// Les prix sont enregistrés en MAD ; les taux sont fixes et indicatifs.
+public interface IDeviseStrategy
+{
+    string Code { get; }
+    decimal TauxEnMad { get; } // valeur d'une unité de la devise en MAD
+
+    decimal Convertir(decimal montantMad) => Math.Round(montantMad / TauxEnMad, 2);
+    decimal VersMad(decimal montant) => montant * TauxEnMad;
+    string Formater(decimal montant);
+}
+
+\end{lstlisting}
+\subsection{\texttt{Ecommerce/Patterns/Devise/DeviseStrategies.cs}}
+Les trois devises.
+\begin{lstlisting}[language={[Sharp]C}]
+namespace Ecommerce.Patterns.Devise;
+
+public class MadStrategy : IDeviseStrategy
+{
+    public string Code => "MAD";
+    public decimal TauxEnMad => 1m;
+    public string Formater(decimal montant) => $"{montant:N2} DH";
+}
+
+public class EurStrategy : IDeviseStrategy
+{
+    public string Code => "EUR";
+    public decimal TauxEnMad => 10.80m;
+    public string Formater(decimal montant) => $"{montant:N2} €";
+}
+
+public class UsdStrategy : IDeviseStrategy
+{
+    public string Code => "USD";
+    public decimal TauxEnMad => 10.00m;
+    public string Formater(decimal montant) => $"${montant:N2}";
+}
+
+\end{lstlisting}
+\subsection{\texttt{Ecommerce/Patterns/Devise/DeviseFactory.cs}}
+Choix de la devise selon le pays.
+\begin{lstlisting}[language={[Sharp]C}]
+namespace Ecommerce.Patterns.Devise;
+
+// Pattern Factory : choisit la stratégie selon le pays
+public class DeviseFactory
+{
+    public static readonly IReadOnlyDictionary<string, string> Pays = new Dictionary<string, string>
+    {
+        ["MA"] = "Maroc (MAD)",
+        ["FR"] = "France (EUR)",
+        ["US"] = "États-Unis (USD)"
+    };
+
+    public IDeviseStrategy Creer(string? pays) => pays switch
+    {
+        "FR" => new EurStrategy(),
+        "US" => new UsdStrategy(),
+        _ => new MadStrategy()
+    };
+}
+
+\end{lstlisting}
+
+\section{Pages}
+\subsection{\texttt{Ecommerce/Pages/Index.cshtml}}
+Affichage.
+\begin{lstlisting}[language={HTML}]
+@page
+@model IndexModel
+@using Ecommerce.Patterns.Devise
+@{
+    ViewData["Title"] = "Accueil";
+}
+
+<div class="banniere text-white p-4 p-md-5 mb-4">
+    <h1 class="fw-bold">Équipez votre bureau</h1>
+    <p class="mb-0">Matériel informatique, prix en @Model.Devise.Code.</p>
+</div>
+
+@if (Model.Message != null)
+{
+    <div class="alert alert-info">@Model.Message</div>
+}
+
+<form method="get" class="filtres row g-2 p-3 mb-4 mx-0 align-items-end">
+    <div class="col-md-2">
+        <label class="form-label" for="pays">Pays</label>
+        <select class="form-select" id="pays" name="pays">
+            @foreach (var p in DeviseFactory.Pays)
+            {
+                <option value="@p.Key" selected="@(p.Key == Model.Pays)">@p.Value</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label" for="motCle">Mot-clé</label>
+        <input class="form-control" id="motCle" name="motCle" value="@Model.MotCle" />
+    </div>
+    <div class="col-md-2">
+        <label class="form-label" for="prixMax">Prix max (@Model.Devise.Code)</label>
+        <input class="form-control" id="prixMax" name="prixMax" type="number" min="0" step="0.01" value="@Model.PrixMax" />
+    </div>
+    <div class="col-md-2">
+        <label class="form-label" for="tri">Tri</label>
+        <select class="form-select" id="tri" name="tri">
+            <option value="nom" selected="@(Model.Tri == "nom")">Nom</option>
+            <option value="prix_asc" selected="@(Model.Tri == "prix_asc")">Prix croissant</option>
+            <option value="prix_desc" selected="@(Model.Tri == "prix_desc")">Prix décroissant</option>
+        </select>
+    </div>
+    <div class="col-md-2 form-check">
+        <input class="form-check-input" type="checkbox" id="enStock" name="enStock" value="true" checked="@Model.EnStock" />
+        <label class="form-check-label" for="enStock">En stock</label>
+    </div>
+    <div class="col-md-1">
+        <button class="btn btn-primary w-100" type="submit">Filtrer</button>
+    </div>
+</form>
+
+<div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-4">
+    @foreach (var produit in Model.Produits)
+    {
+        <div class="col">
+            <div class="card produit h-100">
+                <button type="button" class="vignette" data-bs-toggle="modal" data-bs-target="#zoom"
+                        data-nom="@produit.Nom" aria-label="Agrandir l'image : @produit.Nom">
+                    <img src="~/images/@produit.Image" alt="@produit.Nom" />
+                </button>
+                <div class="card-body d-flex flex-column">
+                    <h5 class="card-title">@produit.Nom</h5>
+                    <p class="card-text text-muted small flex-grow-1">@produit.Description</p>
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="prix">@Model.Devise.Formater(Model.Devise.Convertir(produit.Prix))</span>
+                        @if (produit.Stock == 0)
+                        {
+                            <span class="badge text-bg-danger">Rupture</span>
+                        }
+                        else if (produit.Stock <= 5)
+                        {
+                            <span class="badge text-bg-warning">Stock : @produit.Stock</span>
+                        }
+                        else
+                        {
+                            <span class="badge text-bg-success">Stock : @produit.Stock</span>
+                        }
+                    </div>
+                    <form method="post" asp-page-handler="Ajouter" asp-route-id="@produit.Id"
+                          asp-route-motCle="@Model.MotCle" asp-route-prixMax="@Model.PrixMax"
+                          asp-route-enStock="@Model.EnStock" asp-route-tri="@Model.Tri">
+                        <button class="btn btn-primary w-100" type="submit" disabled="@(produit.Stock == 0)">Ajouter au panier</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@if (Model.Produits.Count == 0)
+{
+    <p class="bloc p-4 text-center">Aucun produit ne correspond.</p>
+}
+
+<div class="modal fade" id="zoom" tabindex="-1" aria-labelledby="zoomTitre" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="zoomTitre"></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+            </div>
+            <img class="w-100" src="~/images/produit.svg" alt="" />
+        </div>
+    </div>
+</div>
+
+\end{lstlisting}
+\subsection{\texttt{Ecommerce/Pages/Index.cshtml.cs}}
+Logique.
+\begin{lstlisting}[language={[Sharp]C}]
+using Ecommerce.Models;
+using Ecommerce.Patterns.Devise;
+using Ecommerce.Services;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+
+namespace Ecommerce.Pages;
+
+public class IndexModel : PageModel
+{
+    private readonly IProduitService _produitService;
+    private readonly IPanierService _panierService;
+    private readonly DeviseFactory _deviseFactory;
+
+    public IndexModel(IProduitService produitService, IPanierService panierService, DeviseFactory deviseFactory)
+    {
+        _produitService = produitService;
+        _panierService = panierService;
+        _deviseFactory = deviseFactory;
+    }
+
+    [BindProperty(SupportsGet = true)] public string? MotCle { get; set; }
+    [BindProperty(SupportsGet = true)] public decimal? PrixMax { get; set; }
+    [BindProperty(SupportsGet = true)] public bool EnStock { get; set; }
+    [BindProperty(SupportsGet = true)] public string? Tri { get; set; }
+
+    [TempData] public string? Message { get; set; }
+
+    public string Pays { get; private set; } = "MA";
+    public IDeviseStrategy Devise { get; private set; } = new MadStrategy();
+    public List<Produit> Produits { get; private set; } = new();
+
+    public async Task OnGetAsync(string? pays)
+    {
+        if (pays != null && DeviseFactory.Pays.ContainsKey(pays))
+        {
+            HttpContext.Session.SetString("Pays", pays);
+        }
+        Pays = HttpContext.Session.GetString("Pays") ?? "MA";
+        Devise = _deviseFactory.Creer(Pays);
+
+        // Catalogue lu depuis le cache (ou SQL Server), puis filtré avec LINQ
+        IEnumerable<Produit> requete = await _produitService.ObtenirTousAsync();
+
+        if (!string.IsNullOrWhiteSpace(MotCle))
+            requete = requete.Where(p => p.Nom.Contains(MotCle, StringComparison.OrdinalIgnoreCase)
+                                      || p.Description.Contains(MotCle, StringComparison.OrdinalIgnoreCase));
+
+        if (PrixMax is >= 0 and <= 1000000)
+        {
+            var maxMad = Devise.VersMad(PrixMax.Value);
+            requete = requete.Where(p => p.Prix <= maxMad);
+        }
+
+        if (EnStock)
+            requete = requete.Where(p => p.Stock > 0);
+
+        requete = Tri switch
+        {
+            "prix_asc" => requete.OrderBy(p => p.Prix),
+            "prix_desc" => requete.OrderByDescending(p => p.Prix),
+            _ => requete.OrderBy(p => p.Nom)
+        };
+
+        Produits = requete.ToList();
+    }
+
+    public async Task<IActionResult> OnPostAjouterAsync(int id)
+    {
+        Message = await _panierService.AjouterAsync(id) ?? "Produit ajouté au panier.";
+        return RedirectToPage(new { MotCle, PrixMax, EnStock, Tri });
+    }
+}
+
+\end{lstlisting}
+\subsection{\texttt{Ecommerce/Pages/Panier.cshtml}}
+Affichage.
+\begin{lstlisting}[language={HTML}]
+@page
+@model PanierModel
+@{
+    ViewData["Title"] = "Panier";
+}
+
+<h1 class="fw-bold mb-3">Mon panier</h1>
+
+@if (Model.Message != null)
+{
+    <div class="alert alert-info">@Model.Message</div>
+}
+
+@if (Model.Panier.Lignes.Count == 0)
+{
+    <p class="bloc p-4 text-center">Votre panier est vide.</p>
+}
+else
+{
+    <div class="bloc p-3 table-responsive">
+    <table class="table align-middle mb-0">
+        <thead>
+            <tr><th>Produit</th><th>Prix unitaire</th><th>Quantité</th><th>Stock disponible</th><th>Sous-total</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var ligne in Model.Panier.Lignes)
+            {
+                var prix = Model.Devise.Convertir(ligne.Produit!.Prix);
+                <tr>
+                    <td><img class="miniature me-2" src="~/images/@ligne.Produit.Image" alt="" />@ligne.Produit.Nom</td>
+                    <td>@Model.Devise.Formater(prix)</td>
+                    <td>
+                        <form method="post" asp-page-handler="Modifier" asp-route-id="@ligne.Id" class="d-flex gap-2">
+                            <input class="form-control w-auto" type="number" name="quantite" min="1" max="30" value="@ligne.Quantite" required />
+                            <button class="btn btn-outline-primary" type="submit">Modifier</button>
+                        </form>
+                    </td>
+                    <td>@ligne.Produit.Stock</td>
+                    <td>@Model.Devise.Formater(prix * ligne.Quantite)</td>
+                    <td>
+                        <form method="post" asp-page-handler="Retirer" asp-route-id="@ligne.Id">
+                            <button class="btn btn-outline-danger" type="submit">Retirer</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    </div>
+    <div class="bloc p-3 my-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <h4 class="mb-0">Total : <span class="prix">@Model.Devise.Formater(Model.Total)</span></h4>
+    <form method="post" asp-page-handler="Commander" class="mb-0">
+        <button class="btn btn-primary btn-lg" type="submit">Commander</button>
+    </form>
+    </div>
+}
+
+<a class="btn btn-outline-secondary" asp-page="/Index">Continuer les achats</a>
+
+\end{lstlisting}
+\subsection{\texttt{Ecommerce/Pages/Panier.cshtml.cs}}
+Logique.
+\begin{lstlisting}[language={[Sharp]C}]
+using Ecommerce.Models;
+using Ecommerce.Patterns.Devise;
+using Ecommerce.Services;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+
+namespace Ecommerce.Pages;
+
+public class PanierModel : PageModel
+{
+    private readonly IPanierService _panierService;
+    private readonly DeviseFactory _deviseFactory;
+
+    public PanierModel(IPanierService panierService, DeviseFactory deviseFactory)
+    {
+        _panierService = panierService;
+        _deviseFactory = deviseFactory;
+    }
+
+    [TempData] public string? Message { get; set; }
+
+    public Panier Panier { get; private set; } = new();
+    public IDeviseStrategy Devise { get; private set; } = new MadStrategy();
+
+    // Somme des sous-totaux affichés (prix unitaires déjà convertis et arrondis)
+    public decimal Total => Panier.Lignes.Sum(l => Devise.Convertir(l.Produit!.Prix) * l.Quantite);
+
+    public async Task OnGetAsync()
+    {
+        Devise = _deviseFactory.Creer(HttpContext.Session.GetString("Pays"));
+        Panier = await _panierService.ObtenirAsync();
+    }
+
+    public async Task<IActionResult> OnPostModifierAsync(int id, int quantite)
+    {
+        Message = await _panierService.ModifierQuantiteAsync(id, quantite) ?? "Quantité mise à jour.";
+        return RedirectToPage();
+    }
+
+    public async Task<IActionResult> OnPostCommanderAsync()
+    {
+        Message = await _panierService.CommanderAsync() ?? "Commande validée : le stock a été mis à jour.";
+        return RedirectToPage();
+    }
+
+    public async Task<IActionResult> OnPostRetirerAsync(int id)
+    {
+        await _panierService.RetirerAsync(id);
+        Message = "Article retiré.";
+        return RedirectToPage();
+    }
+}
+
+\end{lstlisting}
+\subsection{\texttt{Ecommerce/Pages/CreateProduit.cshtml}}
+Affichage.
+\begin{lstlisting}[language={HTML}]
+@page
+@model CreateProduitModel
+@{
+    ViewData["Title"] = "Nouveau produit";
+}
+
+<h1 class="fw-bold mb-3 text-center">Nouveau produit</h1>
+
+<div class="row justify-content-center">
+    <div class="col-md-7 col-lg-5 bloc p-4">
+        <form method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+            <div class="mb-3">
+                <label asp-for="Produit.Nom" class="form-label"></label>
+                <input asp-for="Produit.Nom" class="form-control" />
+                <span asp-validation-for="Produit.Nom" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Produit.Description" class="form-label"></label>
+                <textarea asp-for="Produit.Description" class="form-control"></textarea>
+                <span asp-validation-for="Produit.Description" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Produit.Prix" class="form-label"></label>
+                <input asp-for="Produit.Prix" class="form-control" />
+                <span asp-validation-for="Produit.Prix" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Produit.Stock" class="form-label"></label>
+                <input asp-for="Produit.Stock" class="form-control" />
+                <span asp-validation-for="Produit.Stock" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Produit.Image" class="form-label"></label>
+                <select asp-for="Produit.Image" class="form-select">
+                    <option value="produit.svg">Image générique</option>
+                    <option value="clavier.svg">Clavier</option>
+                    <option value="souris.svg">Souris</option>
+                    <option value="ecran.svg">Écran</option>
+                    <option value="casque.svg">Casque</option>
+                    <option value="webcam.svg">Webcam</option>
+                </select>
+                <span asp-validation-for="Produit.Image" class="text-danger"></span>
+                <img id="apercu" class="d-block mx-auto w-50 rounded mt-2" src="~/images/produit.svg" alt="Aperçu" />
+            </div>
+            <button type="submit" class="btn btn-primary w-100">Enregistrer</button>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
+
+\end{lstlisting}
+\subsection{\texttt{Ecommerce/Pages/CreateProduit.cshtml.cs}}
+Logique.
+\begin{lstlisting}[language={[Sharp]C}]
+using Ecommerce.Services;
+using Ecommerce.Models;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+
+namespace Ecommerce.Pages;
+
+public class CreateProduitModel : PageModel
+{
+    private readonly IProduitService _produitService;
+
+    public CreateProduitModel(IProduitService produitService) => _produitService = produitService;
+
+    [BindProperty]
+    public Produit Produit { get; set; } = new();
+
+    [TempData] public string? Message { get; set; }
+
+    public void OnGet() { }
+
+    public async Task<IActionResult> OnPostAsync()
+    {
+        if (!ModelState.IsValid) return Page();
+
+        Produit.Id = 0; // l'identifiant est attribué par SQL Server
+        await _produitService.AjouterAsync(Produit);
+
+        Message = "Produit enregistré.";
+        return RedirectToPage("/Index");
+    }
+}
+
+\end{lstlisting}
+\subsection{\texttt{Ecommerce/Pages/Shared/\_Layout.cshtml}}
+Mise en page commune.
+\begin{lstlisting}[language={HTML}]
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Ecommerce</title>
+    <script type="importmap"></script>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="d-flex flex-column min-vh-100">
+    <nav class="navbar navbar-expand-sm navbar-dark barre sticky-top">
+        <div class="container">
+            <a class="navbar-brand fw-bold" asp-page="/Index">Ecommerce</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu"
+                    aria-controls="menu" aria-expanded="false" aria-label="Ouvrir le menu">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="menu">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item"><a class="nav-link" asp-page="/Index">Boutique</a></li>
+                    <li class="nav-item"><a class="nav-link" asp-page="/CreateProduit">Nouveau produit</a></li>
+                    <li class="nav-item"><a class="nav-link" asp-page="/Panier">Panier</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container py-4 flex-grow-1">
+        @RenderBody()
+    </main>
+
+    <footer class="barre text-white-50 text-center py-3">
+        &copy; 2026 Ecommerce - ILISI 2
+    </footer>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
+
+\end{lstlisting}
+
+\section{Interface}
+\subsection{\texttt{Ecommerce/wwwroot/css/site.css}}
+Style du site et de la galerie.
+\begin{lstlisting}
+:root { --principal: #4f46e5; --fonce: #1e1b4b; }
+
+body { background: #f5f6fb; }
+
+.barre { background: var(--fonce); }
+
+.banniere {
+  background: linear-gradient(120deg, var(--principal), #9333ea);
+  border-radius: 1rem;
+}
+
+.filtres, .bloc {
+  background: #fff;
+  border-radius: 1rem;
+  box-shadow: 0 2px 12px rgba(30, 27, 75, .07);
+}
+
+/* Galerie */
+.produit {
+  border: 0;
+  border-radius: 1rem;
+  overflow: hidden;
+  box-shadow: 0 2px 12px rgba(30, 27, 75, .08);
+  transition: transform .2s, box-shadow .2s;
+}
+.produit:hover { transform: translateY(-4px); box-shadow: 0 12px 28px rgba(30, 27, 75, .18); }
+
+.vignette { border: 0; padding: 0; overflow: hidden; cursor: zoom-in; }
+.vignette img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; transition: transform .3s; }
+.produit:hover .vignette img { transform: scale(1.06); }
+
+.miniature { width: 72px; height: 54px; object-fit: cover; border-radius: .5rem; }
+
+.prix { color: var(--principal); font-size: 1.35rem; font-weight: 700; }
+
+.btn-primary {
+  --bs-btn-bg: var(--principal);
+  --bs-btn-border-color: var(--principal);
+  --bs-btn-hover-bg: #4338ca;
+  --bs-btn-hover-border-color: #4338ca;
+  --bs-btn-active-bg: #3730a3;
+  --bs-btn-disabled-bg: #a5b4fc;
+  --bs-btn-disabled-border-color: #a5b4fc;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .produit, .vignette img { transition: none; }
+}
+
+\end{lstlisting}
+\subsection{\texttt{Ecommerce/wwwroot/js/site.js}}
+Zoom de la galerie et aperçu d'image.
+\begin{lstlisting}
+// Agrandit l'image cliquée dans la fenêtre de la galerie
+const fenetre = document.getElementById('zoom');
+if (fenetre) {
+    fenetre.addEventListener('show.bs.modal', e => {
+        const bouton = e.relatedTarget;
+        const image = fenetre.querySelector('img');
+        image.src = bouton.querySelector('img').src;
+        image.alt = bouton.dataset.nom;
+        fenetre.querySelector('.modal-title').textContent = bouton.dataset.nom;
+    });
+}
+
+// Aperçu de l'image choisie dans le formulaire d'ajout
+const choix = document.getElementById('Produit_Image');
+if (choix) {
+    const apercu = document.getElementById('apercu');
+    const afficher = () => apercu.src = '/images/' + choix.value;
+    choix.addEventListener('change', afficher);
+    afficher();
+}
+
+\end{lstlisting}
+
+\section{Benchmark}
+\subsection{\texttt{Ecommerce.Benchmarks/Program.cs}}
+Lance les mesures.
+\begin{lstlisting}[language={[Sharp]C}]
+using BenchmarkDotNet.Running;
+
+BenchmarkRunner.Run<CatalogueBenchmark>();
+
+\end{lstlisting}
+\subsection{\texttt{Ecommerce.Benchmarks/CatalogueBenchmark.cs}}
+Compare SQL Server, Redis et le cache mémoire.
+\begin{lstlisting}[language={[Sharp]C}]
+using BenchmarkDotNet.Attributes;
+using Ecommerce.Data;
+using Ecommerce.Models;
+using Ecommerce.Services;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Caching.StackExchangeRedis;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+
+// Mesure le temps de lecture du catalogue : SQL Server, cache Redis, cache mémoire
+[MemoryDiagnoser]
+[SimpleJob(warmupCount: 5, iterationCount: 15)]
+public class CatalogueBenchmark
+{
+    // Base séparée : la base de l'application n'est pas touchée
+    private const string Sql = @"Server=(localdb)\MSSQLLocalDB;Database=EcommerceBench;Trusted_Connection=True;TrustServerCertificate=True";
+
+    private DbContextOptions<AppDbContext> _options = null!;
+    private RedisCache _redis = null!;
+    private IDistributedCache _memoire = null!;
+
+    [Params(4, 100, 1000)]
+    public int NombreProduits;
+
+    [GlobalSetup]
+    public async Task Preparer()
+    {
+        _options = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(Sql).Options;
+
+        await using (var context = new AppDbContext(_options))
+        {
+            await context.Database.EnsureDeletedAsync();
+            await context.Database.EnsureCreatedAsync();   // contient déjà 4 produits
+            for (var i = 5; i <= NombreProduits; i++)
+                context.Produits.Add(new Produit { Nom = $"Produit {i}", Description = "Description de test du produit.", Prix = 100, Stock = 10 });
+            await context.SaveChangesAsync();
+        }
+
+        _redis = new RedisCache(Options.Create(new RedisCacheOptions { Configuration = "127.0.0.1:6379", InstanceName = "Bench:" }));
+        _memoire = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+
+        // Premier appel : remplit les caches
+        foreach (var cache in new IDistributedCache[] { _redis, _memoire })
+        {
+            await cache.RemoveAsync(ProduitService.CleCache);
+            await Lire(cache);
+            if (await cache.GetAsync(ProduitService.CleCache) == null)
+                throw new InvalidOperationException("Cache non rempli : Redis est-il démarré ?");
+        }
+    }
+
+    [GlobalCleanup]
+    public async Task Nettoyer()
+    {
+        await _redis.RemoveAsync(ProduitService.CleCache);
+        _redis.Dispose();
+        await using var context = new AppDbContext(_options);
+        await context.Database.EnsureDeletedAsync();
+    }
+
+    [Benchmark(Baseline = true)]
+    public async Task<int> SqlServer()
+    {
+        await using var context = new AppDbContext(_options);
+        return (await context.Produits.AsNoTracking().ToListAsync()).Count;
+    }
+
+    [Benchmark]
+    public Task<int> CacheRedis() => Lire(_redis);
+
+    [Benchmark]
+    public Task<int> CacheMemoire() => Lire(_memoire);
+
+    // Utilise le même service que l'application
+    private async Task<int> Lire(IDistributedCache cache)
+    {
+        await using var context = new AppDbContext(_options);
+        var service = new ProduitService(context, cache, NullLogger<ProduitService>.Instance);
+        return (await service.ObtenirTousAsync()).Count;
+    }
+}
+
+\end{lstlisting}
+
+\end{document}

@@ -98,7 +98,7 @@ Bootstrap & Assure la mise en forme des pages. \\
 
 \section{Modèle de données et validation}
 \begin{tableau}{Classe}{Contenu et règles}
-\texttt{Produit} & Nom, description, prix en MAD et stock ; champs obligatoires et bornés. \\
+\texttt{Produit} & Nom, description, prix en MAD, stock et image ; champs obligatoires et bornés. \\
 \texttt{Panier} & Identifiant de session du visiteur et liste des lignes. \\
 \texttt{LignePanier} & Produit et quantité (1 à 30), limitée par le stock. \\
 \end{tableau}
@@ -254,6 +254,15 @@ mesurées ici. Pour un petit site sur un seul serveur, le cache mémoire suffit.
 \texttt{/} & Produits, pays, filtres, tri et ajout au panier. \\
 \texttt{/Panier} & Quantités, stock disponible, total et bouton Commander. \\
 \texttt{/CreateProduit} & Formulaire d'ajout d'un produit. \\
+\end{tableau}
+
+\section{Interface et galerie}
+\begin{tableau}{Élément}{Rôle}
+Galerie & Grille adaptative de cartes avec image, prix et badge de stock. \\
+Zoom & Un clic sur une image l'agrandit dans une fenêtre. \\
+Images & Illustrations SVG dans \texttt{wwwroot/images}. \\
+Formulaire & Choix de l'image avec aperçu. \\
+Style & \texttt{wwwroot/css/site.css}, complété par Bootstrap. \\
 \end{tableau}
 
 \section{Exécution et tests}

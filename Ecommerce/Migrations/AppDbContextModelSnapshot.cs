@@ -44,7 +44,7 @@ namespace Ecommerce.Migrations
 
                     b.HasIndex("ProduitId");
 
-                    b.ToTable("LignesPanier");
+                    b.ToTable("LignesPanier", (string)null);
                 });
 
             modelBuilder.Entity("Ecommerce.Models.Panier", b =>
@@ -65,7 +65,7 @@ namespace Ecommerce.Migrations
                     b.HasIndex("SessionId")
                         .IsUnique();
 
-                    b.ToTable("Paniers");
+                    b.ToTable("Paniers", (string)null);
                 });
 
             modelBuilder.Entity("Ecommerce.Models.Produit", b =>
@@ -81,6 +81,13 @@ namespace Ecommerce.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
+                    b.Property<string>("Image")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)")
+                        .HasDefaultValue("produit.svg");
+
                     b.Property<string>("Nom")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -94,13 +101,14 @@ namespace Ecommerce.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Produits");
+                    b.ToTable("Produits", (string)null);
 
                     b.HasData(
                         new
                         {
                             Id = 1,
                             Description = "Clavier rétroéclairé AZERTY.",
+                            Image = "clavier.svg",
                             Nom = "Clavier mécanique",
                             Prix = 450m,
                             Stock = 15
@@ -109,6 +117,7 @@ namespace Ecommerce.Migrations
                         {
                             Id = 2,
                             Description = "Souris optique Bluetooth.",
+                            Image = "souris.svg",
                             Nom = "Souris sans fil",
                             Prix = 150m,
                             Stock = 40
@@ -117,6 +126,7 @@ namespace Ecommerce.Migrations
                         {
                             Id = 3,
                             Description = "Écran Full HD.",
+                            Image = "ecran.svg",
                             Nom = "Écran 24 pouces",
                             Prix = 1400m,
                             Stock = 5
@@ -125,6 +135,7 @@ namespace Ecommerce.Migrations
                         {
                             Id = 4,
                             Description = "Casque avec micro intégré.",
+                            Image = "casque.svg",
                             Nom = "Casque audio",
                             Prix = 300m,
                             Stock = 0

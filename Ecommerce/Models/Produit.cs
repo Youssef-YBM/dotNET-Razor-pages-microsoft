@@ -23,4 +23,10 @@ public class Produit
 
     [Range(0, 100000, ErrorMessage = "Le stock doit être compris entre 0 et 100 000.")]
     public int Stock { get; set; }
+
+    // Nom du fichier dans wwwroot/images
+    [AllowedValues("produit.svg", "clavier.svg", "souris.svg", "ecran.svg", "casque.svg", "webcam.svg",
+        ErrorMessage = "Image inconnue.")]
+    [StringLength(60)]
+    public string Image { get; set; } = "produit.svg";
 }

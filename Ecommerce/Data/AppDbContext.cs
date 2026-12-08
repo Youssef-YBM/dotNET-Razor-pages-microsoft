@@ -22,6 +22,7 @@ public class AppDbContext : DbContext
             e.Property(p => p.Nom).HasMaxLength(80).IsRequired();
             e.Property(p => p.Description).HasMaxLength(300).IsRequired();
             e.Property(p => p.Prix).HasColumnType("decimal(18, 2)");
+            e.Property(p => p.Image).HasMaxLength(60).IsRequired().HasDefaultValue("produit.svg");
         });
 
         modelBuilder.Entity<Panier>(e =>
@@ -46,10 +47,10 @@ public class AppDbContext : DbContext
 
         // Produits de départ
         modelBuilder.Entity<Produit>().HasData(
-            new Produit { Id = 1, Nom = "Clavier mécanique", Description = "Clavier rétroéclairé AZERTY.", Prix = 450m, Stock = 15 },
-            new Produit { Id = 2, Nom = "Souris sans fil", Description = "Souris optique Bluetooth.", Prix = 150m, Stock = 40 },
-            new Produit { Id = 3, Nom = "Écran 24 pouces", Description = "Écran Full HD.", Prix = 1400m, Stock = 5 },
-            new Produit { Id = 4, Nom = "Casque audio", Description = "Casque avec micro intégré.", Prix = 300m, Stock = 0 });
+            new Produit { Id = 1, Nom = "Clavier mécanique", Description = "Clavier rétroéclairé AZERTY.", Prix = 450m, Stock = 15, Image = "clavier.svg" },
+            new Produit { Id = 2, Nom = "Souris sans fil", Description = "Souris optique Bluetooth.", Prix = 150m, Stock = 40, Image = "souris.svg" },
+            new Produit { Id = 3, Nom = "Écran 24 pouces", Description = "Écran Full HD.", Prix = 1400m, Stock = 5, Image = "ecran.svg" },
+            new Produit { Id = 4, Nom = "Casque audio", Description = "Casque avec micro intégré.", Prix = 300m, Stock = 0, Image = "casque.svg" });
     }
 
     // Bloque toute donnée invalide avant l'enregistrement

@@ -4,7 +4,7 @@
     ViewData["Title"] = "Panier";
 }
 
-<h1>Mon panier</h1>
+<h1 class="fw-bold mb-3">Mon panier</h1>
 
 @if (Model.Message != null)
 {
@@ -13,11 +13,12 @@
 
 @if (Model.Panier.Lignes.Count == 0)
 {
-    <p>Votre panier est vide.</p>
+    <p class="bloc p-4 text-center">Votre panier est vide.</p>
 }
 else
 {
-    <table class="table align-middle">
+    <div class="bloc p-3 table-responsive">
+    <table class="table align-middle mb-0">
         <thead>
             <tr><th>Produit</th><th>Prix unitaire</th><th>Quantité</th><th>Stock disponible</th><th>Sous-total</th><th></th></tr>
         </thead>
@@ -26,7 +27,7 @@ else
             {
                 var prix = Model.Devise.Convertir(ligne.Produit!.Prix);
                 <tr>
-                    <td>@ligne.Produit.Nom</td>
+                    <td><img class="miniature me-2" src="~/images/@ligne.Produit.Image" alt="" />@ligne.Produit.Nom</td>
                     <td>@Model.Devise.Formater(prix)</td>
                     <td>
                         <form method="post" asp-page-handler="Modifier" asp-route-id="@ligne.Id" class="d-flex gap-2">
@@ -45,10 +46,13 @@ else
             }
         </tbody>
     </table>
-    <h4>Total : @Model.Devise.Formater(Model.Total)</h4>
-    <form method="post" asp-page-handler="Commander" class="mb-3">
-        <button class="btn btn-success" type="submit">Commander</button>
+    </div>
+    <div class="bloc p-3 my-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <h4 class="mb-0">Total : <span class="prix">@Model.Devise.Formater(Model.Total)</span></h4>
+    <form method="post" asp-page-handler="Commander" class="mb-0">
+        <button class="btn btn-primary btn-lg" type="submit">Commander</button>
     </form>
+    </div>
 }
 
-<a asp-page="/Index">Continuer les achats</a>
+<a class="btn btn-outline-secondary" asp-page="/Index">Continuer les achats</a>
