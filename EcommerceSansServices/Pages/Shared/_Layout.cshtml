@@ -1,0 +1,54 @@
+@{
+    var page = ViewContext.RouteData.Values["page"]?.ToString();
+}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Ecommerce</title>
+    <script type="importmap"></script>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="d-flex flex-column min-vh-100">
+    <header class="entete sticky-top">
+        <nav class="navbar navbar-expand-md" aria-label="Navigation principale">
+            <div class="container">
+                <a class="navbar-brand marque" asp-page="/Index">Ecommerce</a>
+
+                <a class="lien-panier order-md-last ms-auto @(page == "/Panier" ? "actif" : null)" asp-page="/Panier">
+                    Panier @await Component.InvokeAsync("PanierCompteur")
+                </a>
+
+                <button class="bouton-menu d-md-none ms-3" type="button" data-bs-toggle="collapse" data-bs-target="#menu"
+                        aria-controls="menu" aria-expanded="false">Menu</button>
+
+                <div class="collapse navbar-collapse" id="menu">
+                    <ul class="navbar-nav ms-md-4 gap-md-2">
+                        <li class="nav-item">
+                            <a class="nav-link @(page == "/Index" ? "actif" : null)" asp-page="/Index">Catalogue</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @(page == "/CreateProduit" ? "actif" : null)" asp-page="/CreateProduit">Nouveau produit</a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main class="container py-4 flex-grow-1">
+        @RenderBody()
+    </main>
+
+    <footer class="pied py-3">
+        <div class="container">&copy; 2026 Ecommerce</div>
+    </footer>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

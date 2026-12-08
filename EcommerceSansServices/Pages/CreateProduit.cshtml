@@ -1,0 +1,55 @@
+@page
+@model CreateProduitModel
+@{
+    ViewData["Title"] = "Nouveau produit";
+}
+
+<div class="titre-page">
+    <h1>Nouveau produit</h1>
+</div>
+
+<div class="row">
+    <div class="col-md-7 col-lg-5">
+        <form method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+            <div class="mb-3">
+                <label asp-for="Produit.Nom" class="form-label"></label>
+                <input asp-for="Produit.Nom" class="form-control" />
+                <span asp-validation-for="Produit.Nom" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Produit.Description" class="form-label"></label>
+                <textarea asp-for="Produit.Description" class="form-control"></textarea>
+                <span asp-validation-for="Produit.Description" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Produit.Prix" class="form-label"></label>
+                <input asp-for="Produit.Prix" class="form-control" />
+                <span asp-validation-for="Produit.Prix" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Produit.Stock" class="form-label"></label>
+                <input asp-for="Produit.Stock" class="form-control" />
+                <span asp-validation-for="Produit.Stock" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Produit.Image" class="form-label"></label>
+                <select asp-for="Produit.Image" class="form-select">
+                    <option value="produit.svg">Image générique</option>
+                    <option value="clavier.svg">Clavier</option>
+                    <option value="souris.svg">Souris</option>
+                    <option value="ecran.svg">Écran</option>
+                    <option value="casque.svg">Casque</option>
+                    <option value="webcam.svg">Webcam</option>
+                </select>
+                <span asp-validation-for="Produit.Image" class="text-danger"></span>
+                <img id="apercu" class="d-block w-50 mt-2" src="~/images/produit.svg" alt="Aperçu" />
+            </div>
+            <button type="submit" class="btn btn-primary px-4">Enregistrer</button>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

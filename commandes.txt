@@ -67,6 +67,17 @@ Sans Redis : mettre "Redis": "" dans Ecommerce\appsettings.json
   puis cliquer sur "Recompile".
 
 
+5. DOSSIER EcommerceSansServices  (meme site, sans services)
+----------------------------------------------------
+  cd EcommerceSansServices
+  dotnet tool restore
+  dotnet ef database update
+  dotnet run --launch-profile https
+
+  Accueil : https://localhost:7273
+  Base    : EcommerceSansServicesDb
+
+
 COMMANDES COMMUNES (dans le dossier d'un projet)
 ----------------------------------------------------
   dotnet build                          compiler

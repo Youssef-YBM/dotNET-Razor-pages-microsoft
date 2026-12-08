@@ -1,0 +1,85 @@
+:root {
+  --encre: #161616;
+  --gris: #6b6b6b;
+  --ligne: #e4e4e2;
+  --fond-image: #f4f4f2;
+}
+
+body {
+  color: var(--encre);
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: .95rem;
+}
+
+h1 { font-size: 1.6rem; font-weight: 600; letter-spacing: -.01em; margin: 0; }
+
+/* En-tête */
+.entete { background: #fff; border-bottom: 1px solid var(--ligne); }
+.entete .navbar { min-height: 64px; padding-block: 0; }
+.entete .navbar-brand.marque { font-weight: 700; letter-spacing: .18em; text-transform: uppercase; font-size: .9rem; color: var(--encre); padding-block: 1.25rem; }
+.entete .nav-link { color: var(--gris); font-size: .9rem; padding-block: .5rem; border-bottom: 2px solid transparent; }
+.entete .nav-link:hover, .entete .nav-link.actif { color: var(--encre); }
+.lien { color: var(--encre); text-decoration: none; }
+.lien-panier { display: inline-flex; align-items: center; gap: .5rem; color: var(--encre); text-decoration: none; font-size: .9rem; border: 1px solid var(--ligne); border-radius: 2px; padding: .4rem .8rem; }
+.lien-panier:hover, .lien-panier.actif { border-color: var(--encre); }
+.compteur { display: inline-block; min-width: 1.4rem; text-align: center; background: var(--encre); color: #fff; border-radius: 2px; font-size: .75rem; line-height: 1.4rem; font-variant-numeric: tabular-nums; }
+.bouton-menu { background: none; border: 0; padding: .4rem 0; color: var(--encre); font-size: .9rem; }
+@media (min-width: 768px) {
+  .entete .nav-link { padding: 1.3rem .25rem; }
+  .entete .nav-link.actif { border-bottom-color: var(--encre); }
+}
+@media (max-width: 767.98px) {
+  .entete .nav-link.actif { font-weight: 600; }
+  .entete .navbar-collapse { border-top: 1px solid var(--ligne); padding-block: .5rem; }
+}
+
+/* Pied de page */
+.pied { border-top: 1px solid var(--ligne); color: var(--gris); font-size: .8rem; }
+
+.titre-page { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 1.5rem; }
+.discret { color: var(--gris); }
+
+/* Formulaires et boutons */
+.form-control, .form-select, .btn { border-radius: 2px; font-size: .9rem; }
+.form-control, .form-select { border-color: var(--ligne); }
+.form-control:focus, .form-select:focus, .form-check-input:focus { border-color: var(--encre); box-shadow: 0 0 0 1px var(--encre); }
+.form-check-input:checked { background-color: var(--encre); border-color: var(--encre); }
+.form-label { color: var(--gris); font-size: .78rem; margin-bottom: .25rem; }
+
+.btn:focus-visible { outline: 2px solid var(--encre); outline-offset: 2px; }
+.btn-primary {
+  --bs-btn-bg: var(--encre); --bs-btn-border-color: var(--encre);
+  --bs-btn-hover-bg: #3a3a3a; --bs-btn-hover-border-color: #3a3a3a;
+  --bs-btn-active-bg: #000; --bs-btn-active-border-color: #000;
+  --bs-btn-disabled-bg: #bdbdbb; --bs-btn-disabled-border-color: #bdbdbb;
+}
+.btn-contour {
+  --bs-btn-color: var(--encre); --bs-btn-border-color: var(--encre);
+  --bs-btn-hover-color: #fff; --bs-btn-hover-bg: var(--encre); --bs-btn-hover-border-color: var(--encre);
+  --bs-btn-active-color: #fff; --bs-btn-active-bg: #000;
+  --bs-btn-disabled-color: #9a9a98; --bs-btn-disabled-border-color: var(--ligne);
+}
+.btn-texte { border: 0; background: none; padding: 0; color: var(--gris); text-decoration: underline; font-size: .85rem; }
+.btn-texte:hover { color: var(--encre); }
+
+.message { border: 1px solid var(--ligne); border-left: 3px solid var(--encre); padding: .65rem 1rem; margin-bottom: 1.5rem; }
+
+.filtres { border-top: 1px solid var(--ligne); border-bottom: 1px solid var(--ligne); padding: 1rem 0; margin-bottom: 2rem; }
+
+/* Galerie */
+.vignette { display: block; width: 100%; border: 0; padding: 0; background: var(--fond-image); cursor: zoom-in; }
+.vignette img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.nom { font-size: .98rem; font-weight: 600; margin: 0; }
+.prix { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.etat { font-size: .8rem; color: var(--gris); }
+.etat.alerte { color: #9a3412; }
+
+/* Panier */
+.table > :not(caption) > * > * { padding: 1rem .5rem; border-color: var(--ligne); }
+.table th { color: var(--gris); font-weight: 400; font-size: .78rem; }
+.miniature { width: 72px; height: 54px; object-fit: cover; margin-right: .75rem; }
+.quantite { width: 5rem; }
+.resume { border: 1px solid var(--ligne); padding: 1.25rem; }
+.vide { border: 1px solid var(--ligne); padding: 3rem 1rem; text-align: center; }
+
+.modal-content { border-radius: 2px; }

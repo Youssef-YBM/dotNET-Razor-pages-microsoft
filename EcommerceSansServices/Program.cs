@@ -1,0 +1,60 @@
+using System.Globalization;
+using Ecommerce.Data;
+using Ecommerce.Patterns.Devise;
+using Microsoft.EntityFrameworkCore;
+
+// Même format des nombres (point décimal) sur toutes les machines
+CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddRazorPages();
+
+// Connexion à SQL Server
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("EcommerceDb")));
+
+// Cache : Redis si une adresse est configurée, sinon mémoire de l'application
+var redis = builder.Configuration.GetConnectionString("Redis");
+if (string.IsNullOrWhiteSpace(redis))
+{
+    builder.Services.AddDistributedMemoryCache();
+}
+else
+{
+    builder.Services.AddStackExchangeRedisCache(options =>
+    {
+        options.Configuration = redis;
+        options.InstanceName = "EcommerceSansServices:";
+    });
+}
+
+// Sessions (stockées dans ce cache) : mémorisent le panier et le pays de chaque visiteur
+builder.Services.AddSession(options =>
+{
+    options.IdleTimeout = TimeSpan.FromHours(2);
+    options.Cookie.Name = ".EcommerceSansServices.Session";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.IsEssential = true;
+});
+
+// Pas de couche service : les pages utilisent directement AppDbContext et le cache
+builder.Services.AddSingleton<DeviseFactory>();
+
+var app = builder.Build();
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Error");
+    app.UseHsts();
+}
+
+app.UseHttpsRedirection();
+app.UseRouting();
+app.UseSession();
+app.UseAuthorization();
+app.MapStaticAssets();
+app.MapRazorPages().WithStaticAssets();
+
+app.Run();

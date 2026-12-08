@@ -1,0 +1,96 @@
+@startuml
+title Diagramme de classes - Ecommerce sans services
+
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+
+package "Models" {
+  class Produit {
+    +Id : int
+    +Nom : string
+    +Description : string
+    +Prix : decimal
+    +Stock : int
+    +Image : string
+  }
+  class Panier {
+    +Id : int
+    +SessionId : string
+    +Lignes : List<LignePanier>
+  }
+  class LignePanier {
+    +Id : int
+    +PanierId : int
+    +ProduitId : int
+    +Quantite : int
+    +Validate(context)
+  }
+}
+
+package "Data" {
+  class AppDbContext {
+    +Produits : DbSet<Produit>
+    +Paniers : DbSet<Panier>
+    +LignesPanier : DbSet<LignePanier>
+    #OnModelCreating(modelBuilder)
+    +SaveChangesAsync()
+    -Valider()
+  }
+}
+
+package "Pages" {
+  class IndexModel {
+    +OnGetAsync(pays)
+    +OnPostAjouterAsync(id)
+    -AjouterAuPanierAsync(produitId)
+  }
+  class PanierModel {
+    +OnGetAsync()
+    +OnPostModifierAsync(id, quantite)
+    +OnPostRetirerAsync(id)
+    +OnPostCommanderAsync()
+    -ObtenirPanierAsync()
+  }
+  class CreateProduitModel {
+    +OnGet()
+    +OnPostAsync()
+  }
+  class PanierCompteurViewComponent {
+    +InvokeAsync()
+  }
+}
+
+package "Devise" {
+  interface IDeviseStrategy
+  class MadStrategy
+  class EurStrategy
+  class UsdStrategy
+  class DeviseFactory {
+    +Creer(pays) : IDeviseStrategy
+  }
+}
+
+interface IDistributedCache
+interface IValidatableObject
+
+Panier "1" *-- "0..*" LignePanier
+LignePanier "0..*" --> "1" Produit
+DbContext <|-- AppDbContext
+IValidatableObject <|.. LignePanier
+
+IndexModel --> AppDbContext
+IndexModel --> IDistributedCache
+IndexModel --> DeviseFactory
+PanierModel --> AppDbContext
+PanierModel --> IDistributedCache
+PanierModel --> DeviseFactory
+CreateProduitModel --> AppDbContext
+CreateProduitModel --> IDistributedCache
+PanierCompteurViewComponent --> AppDbContext
+
+IDeviseStrategy <|.. MadStrategy
+IDeviseStrategy <|.. EurStrategy
+IDeviseStrategy <|.. UsdStrategy
+DeviseFactory ..> IDeviseStrategy : crée
+@enduml

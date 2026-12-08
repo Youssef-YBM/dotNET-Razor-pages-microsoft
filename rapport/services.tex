@@ -1,0 +1,185 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage[margin=1.8cm]{geometry}
+\usepackage{lmodern}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{titlesec}
+\usepackage{tikz}
+\usetikzlibrary{babel,positioning,arrows.meta}
+
+\frenchsetup{AutoSpacePunctuation=false}
+\definecolor{bleu}{RGB}{0,70,140}
+\definecolor{fond}{RGB}{246,247,249}
+\titleformat{\section}{\large\bfseries\color{bleu}}{\thesection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{9pt}{4pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize, backgroundcolor=\color{fond},
+  commentstyle=\color{bleu}, keywordstyle=\bfseries,
+  frame=leftline, framerule=1.5pt, rulecolor=\color{bleu},
+  xleftmargin=8pt, aboveskip=4pt, belowskip=2pt,
+  breaklines=true, columns=fullflexible, keepspaces=true, showstringspaces=false
+}
+
+\tikzset{
+  boite/.style={draw=bleu, fill=fond, align=center, font=\ttfamily\footnotesize,
+                minimum height=8mm, minimum width=30mm, inner sep=3pt},
+  utilise/.style={-{Straight Barb}, thick},
+  realise/.style={-{Triangle[open,length=3mm,width=3mm]}, dashed, thick},
+}
+
+\begin{document}
+
+{\Large\bfseries\color{bleu} Avec ou sans couche service : quelle différence ?\par}
+\vspace{2pt}
+\textbf{ERRAMI Youssef} \hfill ILISI 2 -- Développement .NET -- 2026\par
+\vspace{2pt}
+{\color{bleu}\hrule height 1pt}
+
+\section{Les deux versions}
+La même boutique a été réalisée de deux façons, avec les mêmes fonctions.
+\begin{itemize}
+  \item \texttt{Ecommerce} : les règles sont dans des \textbf{services}.
+  \item \texttt{EcommerceSansServices} : les règles sont \textbf{dans les pages}.
+\end{itemize}
+Un service est une classe qui contient la logique métier. La page s'occupe
+seulement de la requête et de l'affichage.
+
+\section{Diagramme de classes avec services}
+\begin{center}
+\begin{tikzpicture}
+  \node[boite] (idx) {IndexModel};
+  \node[boite, right=8mm of idx] (pan) {PanierModel};
+  \node[boite, right=8mm of pan] (cre) {CreateProduitModel};
+  \node[boite, right=8mm of cre] (cpt) {PanierCompteur};
+
+  \node[boite, below=16mm of pan, xshift=-14mm] (ips) {«interface»\\IPanierService};
+  \node[boite, below=16mm of cre, xshift=8mm] (ipr) {«interface»\\IProduitService};
+  \node[boite, below=12mm of ips] (ps) {PanierService};
+  \node[boite, below=12mm of ipr] (pr) {ProduitService};
+  \node[boite, below=14mm of ps, xshift=24mm] (db) {AppDbContext};
+  \node[boite, right=20mm of db] (cache) {IDistributedCache};
+
+  \draw[utilise] (idx) -- (ips);
+  \draw[utilise] (idx) -- (ipr);
+  \draw[utilise] (pan) -- (ips);
+  \draw[utilise] (cre) -- (ipr);
+  \draw[utilise] (cpt) -- (ips);
+  \draw[realise] (ps) -- (ips);
+  \draw[realise] (pr) -- (ipr);
+  \draw[utilise] (ps) -- (ipr);
+  \draw[utilise] (ps) -- (db);
+  \draw[utilise] (pr) -- (db);
+  \draw[utilise] (pr) -- (cache);
+\end{tikzpicture}
+\end{center}
+
+\section{Diagramme de classes sans services}
+\begin{center}
+\begin{tikzpicture}
+  \node[boite] (idx) {IndexModel};
+  \node[boite, right=8mm of idx] (pan) {PanierModel};
+  \node[boite, right=8mm of pan] (cre) {CreateProduitModel};
+  \node[boite, right=8mm of cre] (cpt) {PanierCompteur};
+
+  \node[boite, below=20mm of pan] (db) {AppDbContext};
+  \node[boite, below=20mm of cre] (cache) {IDistributedCache};
+
+  \draw[utilise] (idx) -- (db);
+  \draw[utilise] (idx) -- (cache);
+  \draw[utilise] (pan) -- (db);
+  \draw[utilise] (pan) -- (cache);
+  \draw[utilise] (cre) -- (db);
+  \draw[utilise] (cre) -- (cache);
+  \draw[utilise] (cpt) -- (db);
+\end{tikzpicture}
+\end{center}
+Flèche pleine : « utilise ». Flèche pointillée : « implémente ». Les modèles et
+les classes des devises sont identiques dans les deux versions.
+
+\section{Le code change comment ?}
+\textbf{Avec services}, la page délègue :
+\begin{lstlisting}[language={[Sharp]C}]
+public async Task<IActionResult> OnPostCommanderAsync()
+{
+    Message = await _panierService.CommanderAsync()
+              ?? "Commande validee.";
+    return RedirectToPage();
+}
+\end{lstlisting}
+\textbf{Sans service}, la page fait tout :
+\begin{lstlisting}[language={[Sharp]C}]
+public async Task<IActionResult> OnPostCommanderAsync()
+{
+    var panier = await ObtenirPanierAsync();        // lire le panier
+    // ... verifier qu'il n'est pas vide
+    await using var transaction = await _context.Database.BeginTransactionAsync();
+    // ... diminuer le stock, supprimer les lignes
+    await transaction.CommitAsync();
+    await _cache.RemoveAsync("produits");           // penser au cache
+    return RedirectToPage();
+}
+\end{lstlisting}
+
+\section{Mesure du code}
+Lignes de C\# non vides.
+
+\smallskip
+\begin{tabularx}{\textwidth}{@{}Yrr@{}}
+\toprule
+\textbf{Fichier} & \textbf{Avec services} & \textbf{Sans service} \\
+\midrule
+\texttt{Index.cshtml.cs} & 59 & 109 \\
+\texttt{Panier.cshtml.cs} & 42 & 103 \\
+\texttt{CreateProduit.cshtml.cs} & 22 & 32 \\
+Compteur du panier & 14 & 19 \\
+Services et interfaces & 194 & 0 \\
+\midrule
+\textbf{Total} & \textbf{331} & \textbf{263} \\
+\bottomrule
+\end{tabularx}
+
+\smallskip
+La version sans service est \textbf{plus courte au total}, mais ses pages sont
+beaucoup plus longues et mélangent plusieurs responsabilités.
+
+\section{Pourquoi c'est important}
+\begin{tabularx}{\textwidth}{@{}p{3.2cm}YY@{}}
+\toprule
+\textbf{Critère} & \textbf{Avec services} & \textbf{Sans service} \\
+\midrule
+Rôle des pages & Requête et affichage. & Requête, règles, SQL et cache. \\
+Répétition & Recherche du panier écrite une fois. & Écrite dans trois classes. \\
+Cache & Géré dans un seul service. & Clé et suppression répétées dans les pages. \\
+Modifier une règle & Un seul endroit. & Plusieurs pages à vérifier. \\
+Tests & Interfaces remplaçables par de faux services. & Il faut une base et un cache pour tester une page. \\
+Réutilisation & Une API peut appeler les mêmes services. & La logique est liée aux pages. \\
+Simplicité & Plus de fichiers à parcourir. & Lecture directe, adaptée à un très petit projet. \\
+\bottomrule
+\end{tabularx}
+
+\smallskip
+\textbf{Exemple :} pour porter la quantité maximale ou le message de stock à une
+nouvelle règle, la version avec services se modifie dans
+\texttt{PanierService.Verifier}. Sans service, le contrôle est écrit à la fois
+dans \texttt{IndexModel} et dans \texttt{PanierModel} : on risque d'en oublier un.
+
+\section{Conclusion}
+Le service ne rend pas l'application plus rapide et ajoute des fichiers. Son
+intérêt est la \textbf{maintenance} : une responsabilité par classe, moins de
+répétition et des tests plus faciles. Pour une petite page qui lit simplement une
+table, utiliser directement \texttt{AppDbContext} reste acceptable ; dès que des
+règles sont partagées, comme celles du panier, la couche service est préférable.
+Aucun test automatisé n'a été écrit dans ce projet.
+
+\end{document}

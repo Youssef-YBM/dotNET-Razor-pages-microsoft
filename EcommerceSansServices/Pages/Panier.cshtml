@@ -1,0 +1,71 @@
+@page
+@model PanierModel
+@{
+    ViewData["Title"] = "Panier";
+}
+
+<div class="titre-page">
+    <h1>Panier</h1>
+    <a class="lien discret" asp-page="/Index">Continuer les achats</a>
+</div>
+
+@if (Model.Message != null)
+{
+    <div class="message" role="status">@Model.Message</div>
+}
+
+@if (Model.Panier.Lignes.Count == 0)
+{
+    <p class="vide">Votre panier est vide.</p>
+}
+else
+{
+    <div class="row g-4">
+        <div class="col-lg-9 table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr><th>Produit</th><th>Prix unitaire</th><th>Quantité</th><th>Stock</th><th class="text-end">Sous-total</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var ligne in Model.Panier.Lignes)
+                    {
+                        var prix = Model.Devise.Convertir(ligne.Produit!.Prix);
+                        <tr>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <img class="miniature" src="~/images/@ligne.Produit.Image" alt="" />
+                                    <div>
+                                        <div class="nom">@ligne.Produit.Nom</div>
+                                        <form method="post" asp-page-handler="Retirer" asp-route-id="@ligne.Id">
+                                            <button class="btn-texte" type="submit">Retirer</button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="prix">@Model.Devise.Formater(prix)</td>
+                            <td>
+                                <form method="post" asp-page-handler="Modifier" asp-route-id="@ligne.Id" class="d-flex align-items-center gap-2">
+                                    <input class="form-control quantite" type="number" name="quantite" min="1" max="30" value="@ligne.Quantite" aria-label="Quantité" required />
+                                    <button class="btn-texte" type="submit">Modifier</button>
+                                </form>
+                            </td>
+                            <td class="discret">@ligne.Produit.Stock</td>
+                            <td class="prix text-end">@Model.Devise.Formater(prix * ligne.Quantite)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="col-lg-3">
+            <div class="resume">
+                <div class="d-flex justify-content-between mb-3">
+                    <span>Total</span>
+                    <strong class="prix">@Model.Devise.Formater(Model.Total)</strong>
+                </div>
+                <form method="post" asp-page-handler="Commander">
+                    <button class="btn btn-primary w-100" type="submit">Commander</button>
+                </form>
+            </div>
+        </div>
+    </div>
+}
