@@ -680,8 +680,9 @@ Affichage.
     <div class="message" role="status">@Model.Message</div>
 }
 
-<form method="get" class="filtres row g-3 mx-0 align-items-end">
-    <div class="col-6 col-md-3 col-lg-2 ps-0">
+<form method="get" class="filtres">
+<div class="row g-3 align-items-end">
+    <div class="col-6 col-md-3 col-lg-2">
         <label class="form-label" for="pays">Pays</label>
         <select class="form-select" id="pays" name="pays">
             @foreach (var p in DeviseFactory.Pays)
@@ -712,9 +713,10 @@ Affichage.
             <label class="form-check-label" for="enStock">En stock</label>
         </div>
     </div>
-    <div class="col-6 col-md-4 col-lg-1 pe-0">
+    <div class="col-6 col-md-4 col-lg-1">
         <button class="btn btn-primary w-100" type="submit">Filtrer</button>
     </div>
+</div>
 </form>
 
 <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 gx-4 gy-5">
@@ -1093,15 +1095,30 @@ Mise en page commune.
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body class="d-flex flex-column min-vh-100">
-    <header class="entete">
-        <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
-            <a class="marque" asp-page="/Index">Ecommerce</a>
-            <nav class="d-flex gap-4" aria-label="Navigation principale">
-                <a asp-page="/Index" class="@(page == "/Index" ? "actif" : null)">Catalogue</a>
-                <a asp-page="/CreateProduit" class="@(page == "/CreateProduit" ? "actif" : null)">Nouveau produit</a>
-                <a asp-page="/Panier" class="@(page == "/Panier" ? "actif" : null)">Panier</a>
-            </nav>
-        </div>
+    <header class="entete sticky-top">
+        <nav class="navbar navbar-expand-md" aria-label="Navigation principale">
+            <div class="container">
+                <a class="navbar-brand marque" asp-page="/Index">Ecommerce</a>
+
+                <a class="lien-panier order-md-last ms-auto @(page == "/Panier" ? "actif" : null)" asp-page="/Panier">
+                    Panier @await Component.InvokeAsync("PanierCompteur")
+                </a>
+
+                <button class="bouton-menu d-md-none ms-3" type="button" data-bs-toggle="collapse" data-bs-target="#menu"
+                        aria-controls="menu" aria-expanded="false">Menu</button>
+
+                <div class="collapse navbar-collapse" id="menu">
+                    <ul class="navbar-nav ms-md-4 gap-md-2">
+                        <li class="nav-item">
+                            <a class="nav-link @(page == "/Index" ? "actif" : null)" asp-page="/Index">Catalogue</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @(page == "/CreateProduit" ? "actif" : null)" asp-page="/CreateProduit">Nouveau produit</a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </nav>
     </header>
 
     <main class="container py-4 flex-grow-1">
@@ -1118,6 +1135,36 @@ Mise en page commune.
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
+
+\end{lstlisting}
+\subsection{\texttt{Ecommerce/ViewComponents/PanierCompteurViewComponent.cs}}
+Compteur du panier dans l'en-tête.
+\begin{lstlisting}[language={[Sharp]C}]
+using Ecommerce.Services;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Ecommerce.ViewComponents;
+
+// Nombre d'articles du panier, affiché dans l'en-tête de toutes les pages
+public class PanierCompteurViewComponent : ViewComponent
+{
+    private readonly IPanierService _panierService;
+
+    public PanierCompteurViewComponent(IPanierService panierService) => _panierService = panierService;
+
+    public async Task<IViewComponentResult> InvokeAsync()
+    {
+        var panier = await _panierService.ObtenirAsync();
+        return View(panier.Lignes.Sum(l => l.Quantite));
+    }
+}
+
+\end{lstlisting}
+\subsection{\texttt{Ecommerce/Pages/Shared/Components/PanierCompteur/Default.cshtml}}
+Affichage du compteur.
+\begin{lstlisting}[language={HTML}]
+@model int
+<span class="compteur" aria-label="@Model article(s) dans le panier">@Model</span>
 
 \end{lstlisting}
 
@@ -1140,13 +1187,27 @@ body {
 
 h1 { font-size: 1.6rem; font-weight: 600; letter-spacing: -.01em; margin: 0; }
 
-/* En-tête et pied de page */
-.entete { border-bottom: 1px solid var(--ligne); }
-.marque { font-weight: 700; letter-spacing: .18em; text-transform: uppercase; font-size: .9rem; }
-.entete a, .lien { color: var(--encre); text-decoration: none; }
-.entete nav a { color: var(--gris); }
-.entete nav a:hover, .entete nav a.actif { color: var(--encre); }
-.entete nav a.actif { border-bottom: 1px solid var(--encre); }
+/* En-tête */
+.entete { background: #fff; border-bottom: 1px solid var(--ligne); }
+.entete .navbar { min-height: 64px; padding-block: 0; }
+.entete .navbar-brand.marque { font-weight: 700; letter-spacing: .18em; text-transform: uppercase; font-size: .9rem; color: var(--encre); padding-block: 1.25rem; }
+.entete .nav-link { color: var(--gris); font-size: .9rem; padding-block: .5rem; border-bottom: 2px solid transparent; }
+.entete .nav-link:hover, .entete .nav-link.actif { color: var(--encre); }
+.lien { color: var(--encre); text-decoration: none; }
+.lien-panier { display: inline-flex; align-items: center; gap: .5rem; color: var(--encre); text-decoration: none; font-size: .9rem; border: 1px solid var(--ligne); border-radius: 2px; padding: .4rem .8rem; }
+.lien-panier:hover, .lien-panier.actif { border-color: var(--encre); }
+.compteur { display: inline-block; min-width: 1.4rem; text-align: center; background: var(--encre); color: #fff; border-radius: 2px; font-size: .75rem; line-height: 1.4rem; font-variant-numeric: tabular-nums; }
+.bouton-menu { background: none; border: 0; padding: .4rem 0; color: var(--encre); font-size: .9rem; }
+@media (min-width: 768px) {
+  .entete .nav-link { padding: 1.3rem .25rem; }
+  .entete .nav-link.actif { border-bottom-color: var(--encre); }
+}
+@media (max-width: 767.98px) {
+  .entete .nav-link.actif { font-weight: 600; }
+  .entete .navbar-collapse { border-top: 1px solid var(--ligne); padding-block: .5rem; }
+}
+
+/* Pied de page */
 .pied { border-top: 1px solid var(--ligne); color: var(--gris); font-size: .8rem; }
 
 .titre-page { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 1.5rem; }

@@ -12,15 +12,30 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body class="d-flex flex-column min-vh-100">
-    <header class="entete">
-        <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
-            <a class="marque" asp-page="/Index">Ecommerce</a>
-            <nav class="d-flex gap-4" aria-label="Navigation principale">
-                <a asp-page="/Index" class="@(page == "/Index" ? "actif" : null)">Catalogue</a>
-                <a asp-page="/CreateProduit" class="@(page == "/CreateProduit" ? "actif" : null)">Nouveau produit</a>
-                <a asp-page="/Panier" class="@(page == "/Panier" ? "actif" : null)">Panier</a>
-            </nav>
-        </div>
+    <header class="entete sticky-top">
+        <nav class="navbar navbar-expand-md" aria-label="Navigation principale">
+            <div class="container">
+                <a class="navbar-brand marque" asp-page="/Index">Ecommerce</a>
+
+                <a class="lien-panier order-md-last ms-auto @(page == "/Panier" ? "actif" : null)" asp-page="/Panier">
+                    Panier @await Component.InvokeAsync("PanierCompteur")
+                </a>
+
+                <button class="bouton-menu d-md-none ms-3" type="button" data-bs-toggle="collapse" data-bs-target="#menu"
+                        aria-controls="menu" aria-expanded="false">Menu</button>
+
+                <div class="collapse navbar-collapse" id="menu">
+                    <ul class="navbar-nav ms-md-4 gap-md-2">
+                        <li class="nav-item">
+                            <a class="nav-link @(page == "/Index" ? "actif" : null)" asp-page="/Index">Catalogue</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @(page == "/CreateProduit" ? "actif" : null)" asp-page="/CreateProduit">Nouveau produit</a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </nav>
     </header>
 
     <main class="container py-4 flex-grow-1">

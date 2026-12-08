@@ -15,8 +15,9 @@
     <div class="message" role="status">@Model.Message</div>
 }
 
-<form method="get" class="filtres row g-3 mx-0 align-items-end">
-    <div class="col-6 col-md-3 col-lg-2 ps-0">
+<form method="get" class="filtres">
+<div class="row g-3 align-items-end">
+    <div class="col-6 col-md-3 col-lg-2">
         <label class="form-label" for="pays">Pays</label>
         <select class="form-select" id="pays" name="pays">
             @foreach (var p in DeviseFactory.Pays)
@@ -47,9 +48,10 @@
             <label class="form-check-label" for="enStock">En stock</label>
         </div>
     </div>
-    <div class="col-6 col-md-4 col-lg-1 pe-0">
+    <div class="col-6 col-md-4 col-lg-1">
         <button class="btn btn-primary w-100" type="submit">Filtrer</button>
     </div>
+</div>
 </form>
 
 <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 gx-4 gy-5">

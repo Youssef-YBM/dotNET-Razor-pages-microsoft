@@ -13,13 +13,27 @@ body {
 
 h1 { font-size: 1.6rem; font-weight: 600; letter-spacing: -.01em; margin: 0; }
 
-/* En-tête et pied de page */
-.entete { border-bottom: 1px solid var(--ligne); }
-.marque { font-weight: 700; letter-spacing: .18em; text-transform: uppercase; font-size: .9rem; }
-.entete a, .lien { color: var(--encre); text-decoration: none; }
-.entete nav a { color: var(--gris); }
-.entete nav a:hover, .entete nav a.actif { color: var(--encre); }
-.entete nav a.actif { border-bottom: 1px solid var(--encre); }
+/* En-tête */
+.entete { background: #fff; border-bottom: 1px solid var(--ligne); }
+.entete .navbar { min-height: 64px; padding-block: 0; }
+.entete .navbar-brand.marque { font-weight: 700; letter-spacing: .18em; text-transform: uppercase; font-size: .9rem; color: var(--encre); padding-block: 1.25rem; }
+.entete .nav-link { color: var(--gris); font-size: .9rem; padding-block: .5rem; border-bottom: 2px solid transparent; }
+.entete .nav-link:hover, .entete .nav-link.actif { color: var(--encre); }
+.lien { color: var(--encre); text-decoration: none; }
+.lien-panier { display: inline-flex; align-items: center; gap: .5rem; color: var(--encre); text-decoration: none; font-size: .9rem; border: 1px solid var(--ligne); border-radius: 2px; padding: .4rem .8rem; }
+.lien-panier:hover, .lien-panier.actif { border-color: var(--encre); }
+.compteur { display: inline-block; min-width: 1.4rem; text-align: center; background: var(--encre); color: #fff; border-radius: 2px; font-size: .75rem; line-height: 1.4rem; font-variant-numeric: tabular-nums; }
+.bouton-menu { background: none; border: 0; padding: .4rem 0; color: var(--encre); font-size: .9rem; }
+@media (min-width: 768px) {
+  .entete .nav-link { padding: 1.3rem .25rem; }
+  .entete .nav-link.actif { border-bottom-color: var(--encre); }
+}
+@media (max-width: 767.98px) {
+  .entete .nav-link.actif { font-weight: 600; }
+  .entete .navbar-collapse { border-top: 1px solid var(--ligne); padding-block: .5rem; }
+}
+
+/* Pied de page */
 .pied { border-top: 1px solid var(--ligne); color: var(--gris); font-size: .8rem; }
 
 .titre-page { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 1.5rem; }
