@@ -38,7 +38,7 @@ public class CatalogueBenchmark
             await context.SaveChangesAsync();
         }
 
-        _redis = new RedisCache(Options.Create(new RedisCacheOptions { Configuration = "localhost:6379", InstanceName = "Bench:" }));
+        _redis = new RedisCache(Options.Create(new RedisCacheOptions { Configuration = "127.0.0.1:6379", InstanceName = "Bench:" }));
         _memoire = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
 
         // Premier appel : remplit les caches
