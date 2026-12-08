@@ -1,0 +1,118 @@
+@startuml
+title Diagramme de classes - Ecommerce
+
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam linetype ortho
+
+package "Models" {
+  class Produit {
+    +Id : int
+    +Nom : string
+    +Description : string
+    +Prix : decimal
+    +Stock : int
+    +Image : string
+  }
+  class Panier {
+    +Id : int
+    +SessionId : string
+    +Lignes : List<LignePanier>
+  }
+  class LignePanier {
+    +Id : int
+    +PanierId : int
+    +ProduitId : int
+    +Quantite : int
+    +{static} QuantiteMax : int = 30
+    +Validate(context)
+  }
+}
+
+package "Data" {
+  class AppDbContext {
+    +Produits : DbSet<Produit>
+    +Paniers : DbSet<Panier>
+    +LignesPanier : DbSet<LignePanier>
+    #OnModelCreating(modelBuilder)
+    +SaveChanges()
+    +SaveChangesAsync()
+    -Valider()
+  }
+}
+
+package "Services" {
+  interface IProduitService {
+    +ObtenirTousAsync()
+    +AjouterAsync(produit)
+    +ViderCacheAsync()
+  }
+  interface IPanierService {
+    +ObtenirAsync()
+    +AjouterAsync(produitId)
+    +ModifierQuantiteAsync(ligneId, quantite)
+    +RetirerAsync(ligneId)
+    +CommanderAsync()
+  }
+  class ProduitService
+  class PanierService
+}
+
+package "Devise" {
+  interface IDeviseStrategy {
+    +Code : string
+    +TauxEnMad : decimal
+    +Convertir(montant)
+    +VersMad(montant)
+    +Formater(montant)
+  }
+  class MadStrategy
+  class EurStrategy
+  class UsdStrategy
+  class DeviseFactory {
+    +Creer(pays) : IDeviseStrategy
+  }
+}
+
+package "Pages" {
+  class IndexModel
+  class PanierModel
+  class CreateProduitModel
+  class PanierCompteurViewComponent
+}
+
+' Interfaces fournies par .NET
+interface IValidatableObject
+interface IDistributedCache
+interface IHttpContextAccessor
+
+' Modeles
+Panier "1" *-- "0..*" LignePanier
+LignePanier "0..*" --> "1" Produit
+
+' Heritage et interfaces
+DbContext <|-- AppDbContext
+IValidatableObject <|.. LignePanier
+IProduitService <|.. ProduitService
+IPanierService <|.. PanierService
+IDeviseStrategy <|.. MadStrategy
+IDeviseStrategy <|.. EurStrategy
+IDeviseStrategy <|.. UsdStrategy
+
+' Dependances
+ProduitService --> AppDbContext
+ProduitService --> IDistributedCache : Redis
+PanierService --> AppDbContext
+PanierService --> "1" IProduitService : utilise
+PanierService --> IHttpContextAccessor : session
+DeviseFactory ..> IDeviseStrategy : crée
+
+IndexModel --> IProduitService
+IndexModel --> IPanierService
+IndexModel --> DeviseFactory
+PanierModel --> IPanierService
+PanierModel --> DeviseFactory
+CreateProduitModel --> IProduitService
+PanierCompteurViewComponent --> IPanierService
+@enduml
