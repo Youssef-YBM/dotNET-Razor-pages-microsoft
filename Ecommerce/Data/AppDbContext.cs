@@ -12,9 +12,37 @@ public class AppDbContext : DbContext
     public DbSet<Panier> Paniers => Set<Panier>();
     public DbSet<LignePanier> LignesPanier => Set<LignePanier>();
 
+    // Mapping objet-relationnel : classe -> table, propriété -> colonne
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<Panier>().HasIndex(p => p.SessionId).IsUnique();
+        modelBuilder.Entity<Produit>(e =>
+        {
+            e.ToTable("Produits");                       // classe Produit -> table Produits
+            e.HasKey(p => p.Id);                         // clé primaire
+            e.Property(p => p.Nom).HasMaxLength(80).IsRequired();
+            e.Property(p => p.Description).HasMaxLength(300).IsRequired();
+            e.Property(p => p.Prix).HasColumnType("decimal(18, 2)");
+        });
+
+        modelBuilder.Entity<Panier>(e =>
+        {
+            e.ToTable("Paniers");
+            e.HasKey(p => p.Id);
+            e.Property(p => p.SessionId).HasMaxLength(36).IsRequired();
+            e.HasIndex(p => p.SessionId).IsUnique();     // un seul panier par session
+        });
+
+        modelBuilder.Entity<LignePanier>(e =>
+        {
+            e.ToTable("LignesPanier");
+            e.HasKey(l => l.Id);
+
+            // Relation 1-N : un panier a plusieurs lignes (clé étrangère PanierId)
+            e.HasOne(l => l.Panier).WithMany(p => p.Lignes).HasForeignKey(l => l.PanierId);
+
+            // Relation 1-N : un produit apparaît dans plusieurs lignes (clé étrangère ProduitId)
+            e.HasOne(l => l.Produit).WithMany().HasForeignKey(l => l.ProduitId);
+        });
 
         // Produits de départ
         modelBuilder.Entity<Produit>().HasData(

@@ -16,8 +16,22 @@ builder.Services.AddRazorPages();
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("EcommerceDb")));
 
-// Sessions : mémorisent le panier et le pays de chaque visiteur
-builder.Services.AddDistributedMemoryCache();
+// Cache : Redis si une adresse est configurée, sinon mémoire de l'application
+var redis = builder.Configuration.GetConnectionString("Redis");
+if (string.IsNullOrWhiteSpace(redis))
+{
+    builder.Services.AddDistributedMemoryCache();
+}
+else
+{
+    builder.Services.AddStackExchangeRedisCache(options =>
+    {
+        options.Configuration = redis;
+        options.InstanceName = "Ecommerce:";
+    });
+}
+
+// Sessions (stockées dans ce cache) : mémorisent le panier et le pays de chaque visiteur
 builder.Services.AddSession(options =>
 {
     options.IdleTimeout = TimeSpan.FromHours(2);
@@ -25,9 +39,11 @@ builder.Services.AddSession(options =>
     options.Cookie.IsEssential = true;
 });
 
-// Outils du projet
+// Injection de dépendances : interface -> classe concrète
+// Scoped = une instance par requête ; Singleton = une seule pour toute l'application
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddScoped<PanierService>();
+builder.Services.AddScoped<IProduitService, ProduitService>();
+builder.Services.AddScoped<IPanierService, PanierService>();
 builder.Services.AddSingleton<DeviseFactory>();
 
 var app = builder.Build();

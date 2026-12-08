@@ -1,22 +1,20 @@
-using Ecommerce.Data;
 using Ecommerce.Models;
 using Ecommerce.Patterns.Devise;
 using Ecommerce.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.EntityFrameworkCore;
 
 namespace Ecommerce.Pages;
 
 public class IndexModel : PageModel
 {
-    private readonly AppDbContext _context;
-    private readonly PanierService _panierService;
+    private readonly IProduitService _produitService;
+    private readonly IPanierService _panierService;
     private readonly DeviseFactory _deviseFactory;
 
-    public IndexModel(AppDbContext context, PanierService panierService, DeviseFactory deviseFactory)
+    public IndexModel(IProduitService produitService, IPanierService panierService, DeviseFactory deviseFactory)
     {
-        _context = context;
+        _produitService = produitService;
         _panierService = panierService;
         _deviseFactory = deviseFactory;
     }
@@ -41,10 +39,12 @@ public class IndexModel : PageModel
         Pays = HttpContext.Session.GetString("Pays") ?? "MA";
         Devise = _deviseFactory.Creer(Pays);
 
-        var requete = _context.Produits.AsNoTracking();
+        // Catalogue lu depuis le cache (ou SQL Server), puis filtré avec LINQ
+        IEnumerable<Produit> requete = await _produitService.ObtenirTousAsync();
 
         if (!string.IsNullOrWhiteSpace(MotCle))
-            requete = requete.Where(p => p.Nom.Contains(MotCle) || p.Description.Contains(MotCle));
+            requete = requete.Where(p => p.Nom.Contains(MotCle, StringComparison.OrdinalIgnoreCase)
+                                      || p.Description.Contains(MotCle, StringComparison.OrdinalIgnoreCase));
 
         if (PrixMax is >= 0 and <= 1000000)
         {
@@ -62,7 +62,7 @@ public class IndexModel : PageModel
             _ => requete.OrderBy(p => p.Nom)
         };
 
-        Produits = await requete.ToListAsync();
+        Produits = requete.ToList();
     }
 
     public async Task<IActionResult> OnPostAjouterAsync(int id)

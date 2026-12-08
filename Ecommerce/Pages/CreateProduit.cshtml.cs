@@ -1,4 +1,4 @@
-using Ecommerce.Data;
+using Ecommerce.Services;
 using Ecommerce.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -7,9 +7,9 @@ namespace Ecommerce.Pages;
 
 public class CreateProduitModel : PageModel
 {
-    private readonly AppDbContext _context;
+    private readonly IProduitService _produitService;
 
-    public CreateProduitModel(AppDbContext context) => _context = context;
+    public CreateProduitModel(IProduitService produitService) => _produitService = produitService;
 
     [BindProperty]
     public Produit Produit { get; set; } = new();
@@ -23,8 +23,7 @@ public class CreateProduitModel : PageModel
         if (!ModelState.IsValid) return Page();
 
         Produit.Id = 0; // l'identifiant est attribué par SQL Server
-        _context.Produits.Add(Produit);
-        await _context.SaveChangesAsync();
+        await _produitService.AjouterAsync(Produit);
 
         Message = "Produit enregistré.";
         return RedirectToPage("/Index");

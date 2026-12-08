@@ -4,22 +4,24 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Ecommerce.Services;
 
-// Les méthodes de modification retournent un message d'erreur, ou null si tout va bien
-public class PanierService
+public class PanierService : IPanierService
 {
     private const string CleSession = "PanierSessionId";
 
     private readonly AppDbContext _context;
     private readonly IHttpContextAccessor _accessor;
+    private readonly IProduitService _produitService;
 
-    public PanierService(AppDbContext context, IHttpContextAccessor accessor)
+    public PanierService(AppDbContext context, IHttpContextAccessor accessor, IProduitService produitService)
     {
         _context = context;
         _accessor = accessor;
+        _produitService = produitService;
     }
 
     private ISession Session => _accessor.HttpContext!.Session;
 
+    // Le panier lit toujours SQL Server (pas le cache) : le stock est à jour
     public async Task<Panier> ObtenirAsync()
     {
         var sessionId = Session.GetString(CleSession);
@@ -83,6 +85,46 @@ public class PanierService
 
         _context.LignesPanier.Remove(ligne);
         await _context.SaveChangesAsync();
+    }
+
+    // Commande : diminue le stock puis vide le panier, tout ou rien (transaction)
+    public async Task<string?> CommanderAsync()
+    {
+        var panier = await ObtenirAsync();
+        if (panier.Lignes.Count == 0) return "Votre panier est vide.";
+
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        foreach (var ligne in panier.Lignes)
+        {
+            int produitId = ligne.ProduitId, quantite = ligne.Quantite;
+
+            var erreur = Verifier(ligne.Produit!, quantite);
+            if (erreur != null) return erreur;
+
+            // UPDATE ... SET Stock = Stock - quantite WHERE Id = ... AND Stock >= quantite
+            // La condition empêche un stock négatif si deux clients commandent en même temps
+            var modifies = await _context.Produits
+                .Where(p => p.Id == produitId && p.Stock >= quantite)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.Stock, p => p.Stock - quantite));
+
+            if (modifies == 0)   // sortie sans Commit : tout est annulé
+                return $"Stock insuffisant pour « {ligne.Produit!.Nom} ».";
+        }
+
+        _context.LignesPanier.RemoveRange(panier.Lignes);
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return "Ce panier vient d'être modifié ou déjà commandé.";
+        }
+        await transaction.CommitAsync();
+
+        await _produitService.ViderCacheAsync();   // le stock a changé
+        return null;
     }
 
     private static string? Verifier(Produit produit, int quantite)

@@ -8,10 +8,10 @@ namespace Ecommerce.Pages;
 
 public class PanierModel : PageModel
 {
-    private readonly PanierService _panierService;
+    private readonly IPanierService _panierService;
     private readonly DeviseFactory _deviseFactory;
 
-    public PanierModel(PanierService panierService, DeviseFactory deviseFactory)
+    public PanierModel(IPanierService panierService, DeviseFactory deviseFactory)
     {
         _panierService = panierService;
         _deviseFactory = deviseFactory;
@@ -34,6 +34,12 @@ public class PanierModel : PageModel
     public async Task<IActionResult> OnPostModifierAsync(int id, int quantite)
     {
         Message = await _panierService.ModifierQuantiteAsync(id, quantite) ?? "Quantité mise à jour.";
+        return RedirectToPage();
+    }
+
+    public async Task<IActionResult> OnPostCommanderAsync()
+    {
+        Message = await _panierService.CommanderAsync() ?? "Commande validée : le stock a été mis à jour.";
         return RedirectToPage();
     }
 
