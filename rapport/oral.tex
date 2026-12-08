@@ -1,0 +1,281 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage[margin=1.8cm]{geometry}
+\usepackage{lmodern}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{titlesec}
+
+\frenchsetup{AutoSpacePunctuation=false}
+
+\definecolor{bleu}{RGB}{0,70,140}
+\definecolor{fond}{RGB}{246,247,249}
+
+\titleformat{\section}{\large\bfseries\color{bleu}}{\thesection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{9pt}{4pt}
+\titleformat{\subsection}{\bfseries\color{bleu}}{\thesubsection}{0.5em}{}
+\titlespacing*{\subsection}{0pt}{6pt}{3pt}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+
+\newcolumntype{D}{>{\raggedright\arraybackslash\leavevmode\color{bleu}}X}
+\newenvironment{tableau}[2]
+  {\par\smallskip
+   \tabularx{\textwidth}{@{}p{4.8cm}D@{}}
+   \toprule
+   \textbf{#1} & \textcolor{black}{\textbf{#2}} \\
+   \midrule}
+  {\bottomrule
+   \endtabularx\par}
+
+% Question possible a l'oral
+\newcommand{\question}[2]{\par\smallskip\textbf{Q : #1}\par\textcolor{bleu}{#2}\par}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{fond},
+  commentstyle=\color{bleu},
+  keywordstyle=\bfseries,
+  frame=leftline, framerule=1.5pt, rulecolor=\color{bleu},
+  xleftmargin=8pt, aboveskip=4pt, belowskip=2pt,
+  breaklines=true, columns=fullflexible, keepspaces=true, showstringspaces=false
+}
+
+\begin{document}
+
+{\Large\bfseries\color{bleu} Préparation à l'oral : comment fonctionne
+\texttt{Ecommerce}\par}
+\vspace{2pt}
+\textbf{ERRAMI Youssef} \hfill ILISI 2 -- Développement .NET -- 2026\par
+\vspace{2pt}
+{\color{bleu}\hrule height 1pt}
+
+\section{Présentation en 30 secondes}
+« C'est une boutique en ligne en ASP.NET Core Razor Pages. Le visiteur consulte
+des produits, les filtre, choisit sa devise, remplit un panier et commande, ce
+qui diminue le stock. Les données sont dans SQL Server, accessibles avec Entity
+Framework Core. Redis sert de cache et garde les sessions. »
+
+\section{Architecture}
+\begin{center}
+\textbf{Navigateur} $\rightarrow$ \textbf{Page} $\rightarrow$ \textbf{Service}
+$\rightarrow$ \textbf{AppDbContext} $\rightarrow$ \textbf{SQL Server}
+\end{center}
+\begin{tableau}{Couche}{Responsabilité}
+Page (\texttt{Pages/}) & Reçoit la requête et affiche le résultat. \\
+Service (\texttt{Services/}) & Contient les règles : panier, commande, cache. \\
+\texttt{AppDbContext} & Traduit les objets en tables et valide les données. \\
+Modèle (\texttt{Models/}) & Décrit les données et leurs contraintes. \\
+\end{tableau}
+
+\section{Trajet d'une requête}
+\begin{enumerate}
+  \item Le navigateur demande une adresse.
+  \item Les \emph{middlewares} s'exécutent : HTTPS, routage, session,
+        autorisation.
+  \item Le routage choisit la page.
+  \item Le conteneur crée le \texttt{PageModel} et lui injecte ses services.
+  \item \texttt{OnGet} (affichage) ou \texttt{OnPost} (formulaire) s'exécute.
+  \item Le fichier \texttt{.cshtml} produit le HTML dans la mise en page
+        \texttt{\_Layout}.
+\end{enumerate}
+
+\section{Démarrage : \texttt{Program.cs}}
+\begin{tableau}{Instruction}{Ce qu'elle fait}
+\texttt{AddRazorPages} & Active les pages. \\
+\texttt{AddDbContext} & Configure EF Core avec SQL Server. \\
+\texttt{AddStackExchangeRedisCache} & Utilise Redis ; sinon cache mémoire si aucune adresse. \\
+\texttt{AddSession} & Session de 2 heures d'inactivité, cookie \texttt{HttpOnly}. \\
+\texttt{AddScoped} & Enregistre les services du catalogue et du panier. \\
+\texttt{AddSingleton} & Enregistre la fabrique de devises. \\
+\texttt{UseSession} & Rend la session disponible pour chaque requête. \\
+\texttt{MapRazorPages} & Associe les adresses aux pages. \\
+\end{tableau}
+La culture est fixée à \emph{Invariant} pour que le séparateur décimal soit
+toujours le point.
+
+\section{Les pages, une par une}
+
+\subsection{Catalogue (\texttt{Pages/Index})}
+\textbf{Affichage : \texttt{OnGetAsync}}
+\begin{enumerate}
+  \item Le pays choisi est mémorisé dans la session.
+  \item \texttt{DeviseFactory} donne la stratégie de la devise.
+  \item \texttt{IProduitService} fournit les produits (cache, sinon SQL).
+  \item LINQ applique recherche, prix maximal, stock et tri.
+  \item La page affiche chaque produit avec son prix converti.
+\end{enumerate}
+\textbf{Ajout au panier : \texttt{OnPostAjouterAsync(id)}} : appelle
+\texttt{AjouterAsync}, garde un message dans \texttt{TempData}, puis redirige
+vers la page en conservant les filtres.
+\begin{lstlisting}[language={[Sharp]C}]
+[BindProperty(SupportsGet = true)]          // lu depuis l'adresse (?motCle=...)
+public string? MotCle { get; set; }
+\end{lstlisting}
+
+\subsection{Panier (\texttt{Pages/Panier})}
+\begin{tableau}{Méthode}{Déroulement}
+\texttt{OnGetAsync} & Lit le panier et calcule le total dans la devise choisie. \\
+\texttt{OnPostModifierAsync} & Change la quantité après vérification (1 à 30 et stock). \\
+\texttt{OnPostRetirerAsync} & Supprime la ligne. \\
+\texttt{OnPostCommanderAsync} & Valide la commande. \\
+\end{tableau}
+Chaque action se termine par une redirection : actualiser la page ne renvoie donc
+pas le formulaire (modèle \emph{Post-Redirect-Get}).
+
+\subsection{Nouveau produit (\texttt{Pages/CreateProduit})}
+\begin{enumerate}
+  \item \texttt{[BindProperty]} remplit un objet \texttt{Produit} avec le
+        formulaire.
+  \item La validation se fait dans le navigateur, puis sur le serveur
+        (\texttt{ModelState.IsValid}).
+  \item En cas d'erreur, la page est réaffichée avec les messages.
+  \item Sinon le produit est enregistré, le cache vidé, et le visiteur revient
+        au catalogue.
+\end{enumerate}
+
+\subsection{En-tête commun}
+\texttt{\_Layout.cshtml} contient le menu. Le composant
+\texttt{PanierCompteurViewComponent} y affiche le nombre d'articles : il reçoit
+\texttt{IPanierService} par injection et additionne les quantités.
+
+\section{Ajouter au panier, étape par étape}
+\begin{enumerate}
+  \item Chercher le produit.
+  \item Chercher le panier du visiteur grâce au \texttt{SessionId}.
+  \item Calculer la nouvelle quantité et la vérifier.
+  \item Au premier ajout, créer un identifiant unique (\texttt{Guid}), le mettre
+        en session et créer le panier.
+  \item Ajouter la ligne ou augmenter sa quantité, puis
+        \texttt{SaveChangesAsync}.
+\end{enumerate}
+Le stock ne change pas à ce moment.
+
+\section{Commander : le point le plus important}
+\begin{lstlisting}[language={[Sharp]C}]
+await using var transaction = await _context.Database.BeginTransactionAsync();
+foreach (var ligne in panier.Lignes)
+{
+    // diminue le stock seulement s'il est suffisant
+    var modifies = await _context.Produits
+        .Where(p => p.Id == produitId && p.Stock >= quantite)
+        .ExecuteUpdateAsync(s =>
+            s.SetProperty(p => p.Stock, p => p.Stock - quantite));
+    if (modifies == 0) return "Stock insuffisant.";   // annulation
+}
+// supprimer les lignes, SaveChangesAsync, CommitAsync, vider le cache
+\end{lstlisting}
+\begin{tableau}{Notion}{Explication}
+Transaction & Tout réussit ou rien n'est modifié. \\
+Condition sur le stock & La vérification et la diminution se font dans la même requête : pas de stock négatif si deux clients commandent. \\
+Cache vidé & Le catalogue doit afficher le nouveau stock. \\
+\end{tableau}
+
+\section{La base de données}
+Base \texttt{EcommerceDb} sur SQL Server LocalDB.
+\begin{tableau}{Table}{Colonnes}
+\texttt{Produits} & \texttt{Id} (clé primaire), \texttt{Nom}, \texttt{Description}, \texttt{Prix} (en MAD), \texttt{Stock}, \texttt{Image}. \\
+\texttt{Paniers} & \texttt{Id}, \texttt{SessionId} (unique). \\
+\texttt{LignesPanier} & \texttt{Id}, \texttt{PanierId} et \texttt{ProduitId} (clés étrangères), \texttt{Quantite}. \\
+\end{tableau}
+
+\begin{center}
+\texttt{Paniers} (1) --- (N) \texttt{LignesPanier} (N) --- (1) \texttt{Produits}
+\end{center}
+
+\textbf{Mapping objet-relationnel :} une classe devient une table, une propriété
+une colonne, un objet une ligne. Il est configuré dans
+\texttt{OnModelCreating}.
+
+\textbf{Migrations :} \texttt{InitialCreate} crée les tables et quatre produits ;
+\texttt{AjoutImageProduit} ajoute la colonne \texttt{Image}.
+\texttt{Update-Database} les applique.
+
+\textbf{Requêtes :} écrites en LINQ, traduites en SQL par EF Core.
+\begin{lstlisting}[language={[Sharp]C}]
+var panier = await _context.Paniers
+    .Include(p => p.Lignes).ThenInclude(l => l.Produit)   // jointures
+    .FirstOrDefaultAsync(p => p.SessionId == sessionId);
+\end{lstlisting}
+
+\textbf{Validation :} \texttt{SaveChanges} est redéfini pour valider les objets
+ajoutés ou modifiés. \texttt{ExecuteUpdateAsync} ne passe pas par cette
+méthode ; c'est la condition sur le stock qui protège la commande.
+
+\section{Session, cookie et cache}
+\begin{tableau}{Élément}{Contenu}
+Cookie (navigateur) & Identifie la session. \\
+Session (Redis) & \texttt{PanierSessionId} et \texttt{Pays}. \\
+SQL Server & Produits, paniers et lignes. \\
+Cache (Redis) & Copie de la liste des produits pendant 5 minutes. \\
+\end{tableau}
+\emph{Cache-aside} : lire le cache ; s'il est vide, lire SQL puis remplir le
+cache ; le vider après un ajout de produit ou une commande.
+
+\section{Injection de dépendances et patrons}
+\begin{lstlisting}[language={[Sharp]C}]
+builder.Services.AddScoped<IPanierService, PanierService>();   // enregistrer
+public PanierModel(IPanierService panierService, ...)          // recevoir
+\end{lstlisting}
+\begin{tableau}{Notion}{Dans ce projet}
+\texttt{Scoped} & Une instance par requête : services et \texttt{AppDbContext}. \\
+\texttt{Singleton} & Une instance unique : \texttt{DeviseFactory}. \\
+Strategy & \texttt{MadStrategy}, \texttt{EurStrategy}, \texttt{UsdStrategy} respectent la même interface. \\
+Factory & \texttt{DeviseFactory.Creer(pays)} choisit la stratégie. \\
+\end{tableau}
+
+\section{Questions probables}
+\question{Pourquoi Razor Pages et pas MVC ?}
+{Chaque page regroupe son affichage et sa logique, ce qui est simple pour une
+application centrée sur des pages. MVC sépare en contrôleurs et vues.}
+\question{Différence entre OnGet et OnPost ?}
+{OnGet affiche sans modifier les données ; OnPost traite un formulaire qui les
+modifie.}
+\question{Pourquoi une interface pour les services ?}
+{La page dépend d'un contrat et non d'une classe précise : on peut remplacer
+l'implémentation ou la simuler dans un test.}
+\question{Pourquoi async et await ?}
+{Pendant l'attente de la base, le serveur peut traiter d'autres requêtes.}
+\question{Comment évitez-vous l'injection SQL ?}
+{Avec LINQ, EF Core envoie les valeurs comme paramètres ; elles ne sont pas
+collées dans le texte SQL.}
+\question{Comment les formulaires sont-ils protégés ?}
+{Razor Pages vérifie automatiquement un jeton anti-falsification (CSRF).}
+\question{Comment ajouter une devise ?}
+{Créer une classe qui implémente IDeviseStrategy, puis l'ajouter dans la liste
+des pays et dans la méthode Creer de la fabrique.}
+\question{Que se passe-t-il si Redis est arrêté ?}
+{Le catalogue est lu dans SQL Server et la page répond, en environ 5 secondes.
+Les sessions étant dans Redis, le panier n'est plus retrouvé.}
+\question{Redis a-t-il accéléré l'application ?}
+{Non dans mon test : pour 100 produits, 649 microsecondes avec Redis contre 429
+avec SQL Server local, et 50 avec le cache mémoire. Redis est utile pour partager
+le cache entre plusieurs serveurs ou soulager une base chargée, cas que je n'ai
+pas mesurés.}
+
+\section{Limites à reconnaître}
+\begin{itemize}
+  \item Pas d'authentification : tout visiteur peut ajouter un produit.
+  \item Les commandes ne sont pas enregistrées : pas d'historique.
+  \item Les paniers abandonnés restent dans la base.
+  \item Les taux de change sont fixes et il n'y a pas de paiement.
+\end{itemize}
+\textbf{Améliorations :} authentification avec des rôles, tables des commandes,
+nettoyage des paniers et tests automatisés.
+
+\section{Démonstration conseillée}
+\begin{enumerate}
+  \item Filtrer le catalogue et changer de pays.
+  \item Ajouter un produit : le compteur de l'en-tête augmente.
+  \item Demander une quantité supérieure au stock : montrer le refus.
+  \item Commander : montrer que le stock a diminué.
+  \item Ajouter un produit et le retrouver dans le catalogue.
+\end{enumerate}
+
+\end{document}
