@@ -10,6 +10,27 @@
 \usepackage{booktabs}
 \usepackage{tabularx}
 \usepackage{titlesec}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usetikzlibrary{babel} % evite le conflit avec babel francais
+
+% Style commun des graphiques du benchmark
+\definecolor{cSql}{RGB}{0,70,140}
+\definecolor{cRedis}{RGB}{200,90,30}
+\definecolor{cMem}{RGB}{150,160,170}
+\pgfplotsset{
+  bench/.style={
+    ybar, width=\textwidth, height=7cm, bar width=17pt,
+    symbolic x coords={4,100,1000}, xtick=data, enlarge x limits=0.22,
+    xlabel={Nombre de produits}, ymin=0,
+    ymajorgrids, grid style={gray!20},
+    axis x line*=bottom, axis y line*=left, tick align=outside,
+    legend style={at={(0.5,1.03)}, anchor=south, legend columns=3, draw=none},
+    nodes near coords, every node near coord/.append style={font=\scriptsize, text=black},
+    point meta=rawy,
+    /pgf/number format/.cd, use comma, 1000 sep={\,}, fixed, precision=1,
+  },
+}
 
 \frenchsetup{AutoSpacePunctuation=false}
 
@@ -227,11 +248,37 @@ pour 4, 100 et 1000 produits. \detail{Machine : Intel Core i7-12700H, Windows
 \emph{Temps moyen par lecture} (1 µs = 0,001 ms)
 \end{center}
 
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[bench, ylabel={Temps moyen (µs)}, ymax=1850]
+  \addplot[fill=cSql, draw=cSql]     coordinates {(4,257) (100,429) (1000,1275)};
+  \addplot[fill=cRedis, draw=cRedis] coordinates {(4,467) (100,649) (1000,1602)};
+  \addplot[fill=cMem, draw=cMem]     coordinates {(4,3.3) (100,50) (1000,642)};
+  \legend{SQL Server, Cache Redis, Cache mémoire}
+\end{axis}
+\end{tikzpicture}
+
+\emph{Figure 1 : temps de lecture du catalogue (plus bas = plus rapide)}
+\end{center}
+
 \begin{tableau}{Mémoire allouée}{SQL / Redis / mémoire}
 4 produits & 75 Ko / 4 Ko / 3 Ko \\
 100 produits & 123 Ko / 53 Ko / 42 Ko \\
 1000 produits & 580 Ko / 654 Ko / 443 Ko \\
 \end{tableau}
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[bench, ylabel={Mémoire allouée (Ko)}, ymax=760]
+  \addplot[fill=cSql, draw=cSql]     coordinates {(4,75) (100,123) (1000,580)};
+  \addplot[fill=cRedis, draw=cRedis] coordinates {(4,4) (100,53) (1000,654)};
+  \addplot[fill=cMem, draw=cMem]     coordinates {(4,3) (100,42) (1000,443)};
+  \legend{SQL Server, Cache Redis, Cache mémoire}
+\end{axis}
+\end{tikzpicture}
+
+\emph{Figure 2 : mémoire allouée par lecture (plus bas = mieux)}
+\end{center}
 
 \textbf{Analyse :}
 \begin{itemize}
