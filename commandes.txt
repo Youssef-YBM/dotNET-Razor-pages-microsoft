@@ -11,7 +11,28 @@ Une seule fois par PC (certificat HTTPS) :
 Arreter une application : Ctrl + C
 
 
-1. DOSSIER Ecommerce  (SQL Server LocalDB)
+0. REDIS  (Docker Desktop doit etre ouvert)
+----------------------------------------------------
+Premiere fois :
+  docker run -d --name ecommerce-redis -p 127.0.0.1:6379:6379 redis:7-alpine
+
+Les fois suivantes :
+  docker start ecommerce-redis
+
+Verifier (reponse : PONG) :
+  docker exec ecommerce-redis redis-cli ping
+
+Voir les cles en cache :
+  docker exec ecommerce-redis redis-cli --scan
+
+Arreter :
+  docker stop ecommerce-redis
+
+Sans Redis : mettre "Redis": "" dans Ecommerce\appsettings.json
+(le cache memoire est alors utilise).
+
+
+1. DOSSIER Ecommerce  (SQL Server LocalDB + Redis)
 ----------------------------------------------------
   cd Ecommerce
   dotnet tool restore
@@ -23,7 +44,16 @@ Arreter une application : Ctrl + C
   Nouveau produit : https://localhost:7263/CreateProduit
 
 
-2. DOSSIER RazorPagesMovie  (SQLite)
+2. DOSSIER Ecommerce.Benchmarks  (Redis demarre)
+----------------------------------------------------
+  cd Ecommerce.Benchmarks
+  dotnet run -c Release
+
+  Duree : quelques minutes.
+  Resultats : dossier BenchmarkDotNet.Artifacts\results
+
+
+3. DOSSIER RazorPagesMovie  (SQLite)
 ----------------------------------------------------
   cd RazorPagesMovie
   dotnet run --launch-profile https
@@ -31,7 +61,7 @@ Arreter une application : Ctrl + C
   Films : https://localhost:7163/Movies
 
 
-3. DOSSIER rapport  (LaTeX)
+4. DOSSIER rapport  (LaTeX)
 ----------------------------------------------------
   Importer rapport.tex dans https://www.overleaf.com
   puis cliquer sur "Recompile".

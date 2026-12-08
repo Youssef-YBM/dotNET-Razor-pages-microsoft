@@ -69,28 +69,31 @@
 
 \section{Objectif}
 Développer une boutique en ligne simple avec ASP.NET Core Razor Pages
-(.NET 10). \detail{Le visiteur consulte et filtre les produits, choisit son pays
-pour la devise, gère son panier et peut ajouter de nouveaux produits.}
+(.NET 10). \detail{Le visiteur consulte et filtre les produits, choisit sa
+devise, gère son panier et commande. Le projet illustre le mapping
+objet-relationnel, l'injection de dépendances et le cache Redis.}
 
 \section{Technologies}
 \begin{tableau}{Technologie}{Rôle}
 Razor Pages & Regroupe, pour chaque page, l'affichage et la logique. \\
-Entity Framework Core & Manipule la base de données avec des objets C\#. \\
+Entity Framework Core & ORM : manipule la base avec des objets C\# et LINQ. \\
 SQL Server (LocalDB) & Enregistre les produits et les paniers. \\
-Sessions & Mémorisent le panier et le pays de chaque visiteur. \\
+Redis (Docker) & Cache du catalogue et stockage des sessions. \\
+BenchmarkDotNet & Mesure les performances. \\
 Bootstrap & Assure la mise en forme des pages. \\
 \end{tableau}
 
 \section{Structure du projet}
 \begin{tableau}{Élément}{Rôle}
 \texttt{Models/} & Classes \texttt{Produit}, \texttt{Panier} et \texttt{LignePanier}. \\
-\texttt{Data/} & \texttt{AppDbContext}, pont entre le code C\# et les tables SQL. \\
-\texttt{Patterns/Devise/} & Conversion et affichage des prix selon le pays. \\
-\texttt{Services/} & \texttt{PanierService}, logique du panier. \\
+\texttt{Data/} & \texttt{AppDbContext} : mapping et validation. \\
+\texttt{Services/} & Services du catalogue et du panier, avec leurs interfaces. \\
+\texttt{Patterns/Devise/} & Conversion et affichage des prix. \\
 \texttt{Pages/} & Accueil, panier et création de produit. \\
 \texttt{Migrations/} & Création des tables dans SQL Server. \\
-\texttt{Program.cs} & Configure les services et démarre l'application. \\
-\texttt{appsettings.json} & Contient l'adresse du serveur SQL. \\
+\texttt{Program.cs} & Enregistre les services et démarre l'application. \\
+\texttt{appsettings.json} & Adresses de SQL Server et de Redis. \\
+\texttt{Ecommerce.Benchmarks/} & Projet séparé pour les mesures. \\
 \end{tableau}
 
 \section{Modèle de données et validation}
@@ -99,89 +102,178 @@ Bootstrap & Assure la mise en forme des pages. \\
 \texttt{Panier} & Identifiant de session du visiteur et liste des lignes. \\
 \texttt{LignePanier} & Produit et quantité (1 à 30), limitée par le stock. \\
 \end{tableau}
+\texttt{AppDbContext} \detail{valide les données ajoutées ou modifiées avant
+leur enregistrement.}
 
-Un panier contient plusieurs lignes, et chaque ligne désigne un produit.
+\section{Mapping objet-relationnel (ORM)}
+Le mapping fait correspondre le monde objet (C\#) au monde relationnel (SQL).
+\begin{tableau}{Objet (C\#)}{Relationnel (SQL)}
+Classe & Table \\
+Propriété & Colonne \\
+Objet & Ligne \\
+\texttt{Id} & Clé primaire \\
+Référence (\texttt{ligne.Produit}) & Clé étrangère (\texttt{ProduitId}) \\
+Liste (\texttt{panier.Lignes}) & Relation 1-N \\
+Requête LINQ & Requête SQL \\
+\end{tableau}
+
+Il est décrit dans \texttt{OnModelCreating} (\emph{Fluent API}) :
 \begin{lstlisting}[language={[Sharp]C}]
-[Range(1, QuantiteMax)]                       // quantite de 1 a 30
-public int Quantite { get; set; }
-
-public IEnumerable<ValidationResult> Validate(ValidationContext context)
+modelBuilder.Entity<LignePanier>(e =>
 {
-    if (Produit != null && Quantite > Produit.Stock)   // verification du stock
-        yield return new ValidationResult("Stock insuffisant.");
-}
+    e.ToTable("LignesPanier");                 // classe -> table
+    e.HasKey(l => l.Id);                       // cle primaire
+    e.HasOne(l => l.Panier).WithMany(p => p.Lignes)
+     .HasForeignKey(l => l.PanierId);          // un panier, plusieurs lignes
+    e.HasOne(l => l.Produit).WithMany()
+     .HasForeignKey(l => l.ProduitId);         // un produit, plusieurs lignes
+});
 \end{lstlisting}
+\detail{Les tables sont créées par migration (\texttt{Add-Migration} puis
+\texttt{Update-Database}).}
 
-\section{Base de données}
-\texttt{AppDbContext} \detail{valide chaque donnée ajoutée ou modifiée avant son
-enregistrement} et insère quatre produits de départ. La connexion est définie
-dans \texttt{appsettings.json} :
-\begin{lstlisting}
-Server=(localdb)\MSSQLLocalDB;Database=EcommerceDb;
-Trusted_Connection=True;TrustServerCertificate=True
-\end{lstlisting}
-Création des tables, dans la console du Gestionnaire de package de Visual Studio :
-\begin{lstlisting}
-Add-Migration InitialCreate
-Update-Database
-\end{lstlisting}
-\detail{La première commande ne sert qu'à créer la migration ; si elle existe
-déjà, seule la seconde est nécessaire.}
+\section{Injection de dépendances}
+Une classe ne crée pas elle-même les objets dont elle a besoin : elle les reçoit
+par son constructeur. \detail{Elle dépend d'une interface, ce qui permet de
+remplacer ou de tester l'implémentation.}
+\begin{lstlisting}[language={[Sharp]C}]
+// 1. Enregistrement (Program.cs)
+builder.Services.AddScoped<IProduitService, ProduitService>();
+builder.Services.AddScoped<IPanierService, PanierService>();
+builder.Services.AddSingleton<DeviseFactory>();
 
-\section{Configuration (\texttt{Program.cs})}
-\begin{tableau}{Instruction}{Rôle}
-\texttt{AddRazorPages} & Active Razor Pages. \\
-\texttt{AddDbContext} & Connecte l'application à SQL Server. \\
-\texttt{AddSession} / \texttt{UseSession} & Active les sessions. \\
-\texttt{AddScoped<PanierService>} & Enregistre le service du panier. \\
-\texttt{AddSingleton<DeviseFactory>} & Enregistre la fabrique de devises. \\
-\texttt{MapRazorPages} & Associe les adresses aux pages. \\
+// 2. Utilisation : le conteneur fournit l'objet
+public CreateProduitModel(IProduitService produitService)
+    => _produitService = produitService;
+\end{lstlisting}
+\begin{tableau}{Durée de vie}{Signification}
+\texttt{Singleton} & Une seule instance pour toute l'application. \\
+\texttt{Scoped} & Une instance par requête HTTP. \\
+\texttt{Transient} & Une nouvelle instance à chaque demande (non utilisé ici). \\
 \end{tableau}
 
-\section{Gestion des devises (Strategy et Factory)}
-\detail{\emph{Strategy} :} chaque devise implémente l'interface
-\texttt{IDeviseStrategy} avec son taux et son format.
-\detail{\emph{Factory} :} \texttt{DeviseFactory} choisit la stratégie selon le
-pays.
+\section{Devises (Strategy et Factory)}
+Chaque devise implémente \texttt{IDeviseStrategy} \detail{(Strategy)} et
+\texttt{DeviseFactory} la choisit selon le pays \detail{(Factory)}. Taux fixes
+indicatifs : 1 EUR = 10,80 MAD ; 1 USD = 10 MAD.
 
-\begin{tableau}{Pays}{Devise et taux fixe indicatif}
-Maroc & Dirham (MAD), devise de référence. \\
-France & Euro : 1 EUR = 10,80 MAD. \\
-États-Unis & Dollar : 1 USD = 10 MAD. \\
-\end{tableau}
-
-\section{Logique du panier (\texttt{PanierService})}
+\section{Panier et stock dynamique}
 \begin{tableau}{Méthode}{Rôle}
-\texttt{ObtenirAsync} & Retourne le panier du visiteur. \\
-\texttt{AjouterAsync} & Ajoute une unité d'un produit après vérification. \\
+\texttt{ObtenirAsync} & Lit le panier et le stock à jour dans SQL Server. \\
+\texttt{AjouterAsync} & Ajoute une unité après vérification. \\
 \texttt{ModifierQuantiteAsync} & Change la quantité d'une ligne. \\
-\texttt{RetirerAsync} & Supprime un article du panier. \\
+\texttt{RetirerAsync} & Supprime un article. \\
+\texttt{CommanderAsync} & Diminue le stock et vide le panier. \\
 \end{tableau}
+
+Le stock ne change qu'à la commande, pas à l'ajout au panier.
+\begin{lstlisting}[language={[Sharp]C}]
+await using var transaction = await _context.Database.BeginTransactionAsync();
+
+var modifies = await _context.Produits
+    .Where(p => p.Id == produitId && p.Stock >= quantite)   // stock suffisant
+    .ExecuteUpdateAsync(s =>
+        s.SetProperty(p => p.Stock, p => p.Stock - quantite));
+if (modifies == 0) return "Stock insuffisant.";             // tout est annule
+
+// ... vider le panier
+await transaction.CommitAsync();
+await _produitService.ViderCacheAsync();                    // cache perime
+\end{lstlisting}
+\detail{La transaction applique tout ou rien ; la condition sur le stock empêche
+de vendre un article qu'un autre client vient d'acheter.}
+
+\section{Cache Redis}
+Redis est une base clé-valeur en mémoire. L'application suit la stratégie
+\emph{cache-aside} :
+\begin{enumerate}
+  \item chercher le catalogue dans le cache ;
+  \item s'il est absent, le lire dans SQL Server et le placer dans le cache
+        pour 5 minutes ;
+  \item le supprimer du cache après un ajout de produit ou une commande.
+\end{enumerate}
+\begin{lstlisting}[language={[Sharp]C}]
+var json = await _cache.GetStringAsync(CleCache);
+if (json != null)
+    return JsonSerializer.Deserialize<List<Produit>>(json)!;   // cache
+var produits = await _context.Produits.AsNoTracking().ToListAsync();   // SQL
+await _cache.SetStringAsync(CleCache, JsonSerializer.Serialize(produits), options);
+\end{lstlisting}
+\detail{Les filtres et le tri de l'accueil sont appliqués en mémoire sur cette
+liste.} Les sessions sont aussi stockées dans Redis : le panier survit au
+redémarrage de l'application. Lancement :
+\begin{lstlisting}
+docker run -d --name ecommerce-redis -p 127.0.0.1:6379:6379 redis:7-alpine
+\end{lstlisting}
+
+\section{Étude de benchmarking}
+\textbf{But :} mesurer le temps de lecture du catalogue avec trois solutions,
+pour 4, 100 et 1000 produits. \detail{Machine : Intel Core i7-12700H, Windows
+11, .NET 10, SQL Server LocalDB, Redis dans Docker, un seul utilisateur.}
+
+\smallskip
+\begin{center}
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+\textbf{Produits} & \textbf{SQL Server} & \textbf{Cache Redis} & \textbf{Cache mémoire} \\
+\midrule
+4    & 257 µs   & 467 µs   & 3,3 µs \\
+100  & 429 µs   & 649 µs   & 50 µs \\
+1000 & 1275 µs  & 1602 µs  & 642 µs \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\emph{Temps moyen par lecture} (1 µs = 0,001 ms)
+\end{center}
+
+\begin{tableau}{Mémoire allouée}{SQL / Redis / mémoire}
+4 produits & 75 Ko / 4 Ko / 3 Ko \\
+100 produits & 123 Ko / 53 Ko / 42 Ko \\
+1000 produits & 580 Ko / 654 Ko / 443 Ko \\
+\end{tableau}
+
+\textbf{Analyse :}
+\begin{itemize}
+  \item Le cache mémoire est le plus rapide : aucun appel réseau.
+  \item Redis est \textbf{plus lent} que SQL Server dans ce test (de 1,3 à 1,8
+        fois). \detail{Explication probable : la requête est très simple, la base
+        est locale, et l'accès à Redis traverse le réseau de Docker puis exige
+        une désérialisation JSON.}
+  \item Pour 4 et 100 produits, Redis alloue moins de mémoire que la lecture
+        SQL.
+\end{itemize}
+
+\textbf{Utilité de Redis :} il devient intéressant lorsque les requêtes sont
+coûteuses, que la base est distante ou très sollicitée, ou que plusieurs serveurs
+doivent partager le cache et les sessions. \detail{Ces situations n'ont pas été
+mesurées ici. Pour un petit site sur un seul serveur, le cache mémoire suffit.}
 
 \section{Pages de l'application}
-Chaque page comprend un fichier \texttt{.cshtml} \detail{(affichage)} et un
-fichier \texttt{.cshtml.cs} \detail{(logique)}.
-
 \begin{tableau}{Adresse}{Fonction}
-\texttt{/} & Produits, choix du pays, filtres (mot-clé, prix maximal, stock), tri et ajout au panier. \\
-\texttt{/Panier} & Articles choisis, modification des quantités, retrait et total. \\
-\texttt{/CreateProduit} & Formulaire d'ajout d'un produit dans SQL Server. \\
+\texttt{/} & Produits, pays, filtres, tri et ajout au panier. \\
+\texttt{/Panier} & Quantités, stock disponible, total et bouton Commander. \\
+\texttt{/CreateProduit} & Formulaire d'ajout d'un produit. \\
 \end{tableau}
 
 \section{Exécution et tests}
 \begin{lstlisting}
-dotnet run --launch-profile https
+docker start ecommerce-redis
+dotnet run --launch-profile https                 # dossier Ecommerce
+dotnet run -c Release                             # dossier Ecommerce.Benchmarks
 \end{lstlisting}
-Accès : \texttt{https://localhost:7263}. \detail{Arrêt : \texttt{Ctrl+C}.}
+Accès : \texttt{https://localhost:7263}.
 
-Les tests ont confirmé l'ajout, la modification et le retrait d'articles, le
-refus des quantités invalides ou supérieures au stock, la conversion en euros,
-les filtres et la création d'un produit.
+Tests réalisés : une commande de 3 claviers fait passer le stock de 15 à 12 ;
+une commande dépassant le stock restant est refusée sans rien modifier ; le
+panier est conservé après redémarrage ; sans Redis, la page d'accueil répond
+encore, mais en environ 5 secondes.
 
 \section{Conclusion}
-Ce TP a permis d'appliquer la validation, Entity Framework Core avec SQL Server,
-les sessions, l'injection de dépendances et les patrons Strategy et Factory.
-\detail{Perspectives : authentification, gestion des commandes et mise à jour du
-stock.}
+Ce TP a permis d'appliquer le mapping objet-relationnel, l'injection de
+dépendances, les transactions, les patrons Strategy et Factory et le cache
+distribué. Le benchmark montre qu'un cache doit être justifié par des mesures.
+\detail{Perspectives : authentification, historique des commandes et test de
+charge avec plusieurs utilisateurs.}
 
 \end{document}
