@@ -50,7 +50,9 @@ public class GmailSmtpService : INotificationService
         }
         catch (Exception ex)   // identifiants refusés, réseau coupé, délai dépassé...
         {
-            _logger.LogWarning("E-mail non envoyé : {Message}", ex.Message);
+            // L'exception interne donne la vraie raison (ex. "5.7.8 Username and Password not accepted")
+            var raison = ex.InnerException == null ? ex.Message : $"{ex.Message} ({ex.InnerException.Message})";
+            _logger.LogWarning("E-mail non envoyé : {Message}", raison);
             return false;
         }
     }
