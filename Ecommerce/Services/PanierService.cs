@@ -144,7 +144,7 @@ public class PanierService : IPanierService
         var articles = string.Join(", ", panier.Lignes.Select(l => $"{l.Produit!.Nom} x{l.Quantite}"));
         var total = panier.Lignes.Sum(l => l.Produit!.Prix * l.Quantite);
 
-        var texte = new StringBuilder($"Nouvelle commande : {articles}. Total : {total.ToString("N2", CultureInfo.InvariantCulture)} DH.");
+        var texte = new StringBuilder($"Nouvelle commande : {articles}. Total : {total.ToString("F2", CultureInfo.InvariantCulture)} DH.");
 
         // Produit.Stock contient encore l'ancien stock (la mise à jour SQL ne modifie pas l'objet)
         var bas = panier.Lignes
