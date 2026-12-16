@@ -20,6 +20,7 @@ node "Serveur ASP.NET Core" {
   package "Services" {
     [ProduitService]
     [PanierService]
+    [SmsService]
   }
 
   [Devises] as Devises
@@ -28,10 +29,12 @@ node "Serveur ASP.NET Core" {
 
   interface IProduitService
   interface IPanierService
+  interface ISmsService
 }
 
 database "SQL Server LocalDB" as SQL
 database "Redis" as Redis
+cloud "Fournisseur SMS (Twilio)" as Fournisseur
 
 [Navigateur] --> [Index] : HTTP
 [Navigateur] --> [Panier] : HTTP
@@ -40,6 +43,8 @@ database "Redis" as Redis
 ' Interfaces fournies par les services
 IProduitService - [ProduitService]
 IPanierService - [PanierService]
+ISmsService - [SmsService]
+[PanierService] ..> ISmsService
 
 ' Interfaces requises par les pages
 [Index] ..> IProduitService
@@ -59,4 +64,5 @@ IPanierService - [PanierService]
 
 AppDbContext --> SQL : SQL
 Cache --> Redis : cache + sessions
+[SmsService] --> Fournisseur : HTTPS
 @enduml
