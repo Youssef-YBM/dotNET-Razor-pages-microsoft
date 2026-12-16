@@ -36,6 +36,10 @@
                 minimum height=8mm, minimum width=30mm, inner sep=3pt},
   utilise/.style={-{Straight Barb}, thick},
   realise/.style={-{Triangle[open,length=3mm,width=3mm]}, dashed, thick},
+  comp/.style={draw=bleu, fill=fond, align=center, font=\footnotesize,
+               minimum height=9mm, minimum width=29mm, inner sep=3pt},
+  ifc/.style={circle, draw=bleu, fill=white, minimum size=3.5mm, inner sep=0pt},
+  requiert/.style={-{Straight Barb}, dashed, thick},
 }
 
 \begin{document}
@@ -106,6 +110,91 @@ seulement de la requête et de l'affichage.
 \end{center}
 Flèche pleine : « utilise ». Flèche pointillée : « implémente ». Les modèles et
 les classes des devises sont identiques dans les deux versions.
+
+\section{Diagramme de composants avec services}
+Un composant est un bloc déployable ; les cercles sont les interfaces qu'il
+offre, les flèches pointillées celles qu'il requiert.
+\begin{center}
+\begin{tikzpicture}[x=0.82cm, y=0.82cm]
+  \draw[dashed, draw=bleu] (-2.4,0.9) rectangle (14.8,10.0);
+  \node[anchor=south west, font=\scriptsize\bfseries, text=bleu] at (-2.4,10.0) {Serveur ASP.NET Core};
+
+  \node[comp] (nav) at (6.2,11.9) {Navigateur};
+  \draw[utilise] (nav) -- node[right, font=\scriptsize] {HTTP} (6.2,10.0);
+
+  \node[comp, minimum width=26mm] (dev) at (6.2,9.0) {Devises};
+
+  \node[comp] (cre) at (0,7.3) {CreateProduit};
+  \node[comp] (idx) at (4,7.3) {Index};
+  \node[comp] (pan) at (8,7.3) {Panier};
+  \node[comp] (cpt) at (12,7.3) {PanierCompteur};
+
+  \node[ifc, label={[font=\scriptsize\ttfamily]left:IProduitService}] (ipr) at (2,5.4) {};
+  \node[ifc, label={[font=\scriptsize\ttfamily]right:IPanierService}] (ipa) at (10,5.4) {};
+
+  \node[comp] (pr) at (2,3.8) {ProduitService};
+  \node[comp] (ps) at (10,3.8) {PanierService};
+  \node[comp, minimum width=26mm] (db) at (6.2,2.0) {AppDbContext};
+  \node[comp, minimum width=26mm] (ca) at (0,2.0) {Cache};
+
+  \node[comp] (sql) at (6.2,-0.6) {SQL Server};
+  \node[comp] (red) at (0,-0.6) {Redis};
+
+  \draw[utilise] (idx) -- (dev);
+  \draw[utilise] (pan) -- (dev);
+  \draw[requiert] (cre) -- (ipr);
+  \draw[requiert] (idx) -- (ipr);
+  \draw[requiert] (idx) -- (ipa);
+  \draw[requiert] (pan) -- (ipa);
+  \draw[requiert] (cpt) -- (ipa);
+  \draw (ipr) -- (pr);
+  \draw (ipa) -- (ps);
+  \draw[utilise] (ps) -- node[above, font=\scriptsize] {vide le cache} (pr);
+  \draw[utilise] (pr) -- (db);
+  \draw[utilise] (ps) -- (db);
+  \draw[utilise] (pr) -- (ca);
+  \draw[utilise] (db) -- node[right, font=\scriptsize] {SQL} (sql);
+  \draw[utilise] (ca) -- node[right, font=\scriptsize] {cache, sessions} (red);
+\end{tikzpicture}
+\end{center}
+
+\section{Diagramme de composants sans services}
+\begin{center}
+\begin{tikzpicture}[x=0.82cm, y=0.82cm]
+  \draw[dashed, draw=bleu] (-2.4,2.4) rectangle (14.8,10.0);
+  \node[anchor=south west, font=\scriptsize\bfseries, text=bleu] at (-2.4,10.0) {Serveur ASP.NET Core};
+
+  \node[comp] (nav) at (6.2,11.9) {Navigateur};
+  \draw[utilise] (nav) -- node[right, font=\scriptsize] {HTTP} (6.2,10.0);
+
+  \node[comp, minimum width=26mm] (dev) at (6.2,9.0) {Devises};
+
+  \node[comp] (cre) at (0,7.3) {CreateProduit};
+  \node[comp] (idx) at (4,7.3) {Index};
+  \node[comp] (pan) at (8,7.3) {Panier};
+  \node[comp] (cpt) at (12,7.3) {PanierCompteur};
+
+  \node[comp, minimum width=26mm] (db) at (4,3.6) {AppDbContext};
+  \node[comp, minimum width=26mm] (ca) at (10,3.6) {Cache};
+
+  \node[comp] (sql) at (4,0.4) {SQL Server};
+  \node[comp] (red) at (10,0.4) {Redis};
+
+  \draw[utilise] (idx) -- (dev);
+  \draw[utilise] (pan) -- (dev);
+  \draw[utilise] (cre) -- (db);
+  \draw[utilise] (idx) -- (db);
+  \draw[utilise] (pan) -- (db);
+  \draw[utilise] (cpt) -- (db);
+  \draw[utilise] (cre) -- (ca);
+  \draw[utilise] (idx) -- (ca);
+  \draw[utilise] (pan) -- (ca);
+  \draw[utilise] (db) -- node[right, font=\scriptsize] {SQL} (sql);
+  \draw[utilise] (ca) -- node[right, font=\scriptsize] {cache, sessions} (red);
+\end{tikzpicture}
+\end{center}
+Sans services, chaque page est reliée directement à la base et au cache : les
+liens se multiplient, alors qu'avec services ils passent par deux composants.
 
 \section{Le code change comment ?}
 \textbf{Avec services}, la page délègue :

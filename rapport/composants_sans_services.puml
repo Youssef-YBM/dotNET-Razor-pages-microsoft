@@ -1,0 +1,47 @@
+@startuml
+title Diagramme de composants - Ecommerce SANS services
+
+skinparam componentStyle uml2
+skinparam shadowing false
+left to right direction
+
+node "Poste du visiteur" {
+  [Navigateur]
+}
+
+node "Serveur ASP.NET Core" {
+  package "Pages Razor" {
+    [CreateProduit]
+    [Index]
+    [Panier]
+    [PanierCompteur]
+  }
+
+  [Devises] as Devises
+  [AppDbContext] as AppDbContext
+  [Cache] as Cache
+}
+
+database "SQL Server LocalDB" as SQL
+database "Redis" as Redis
+
+[Navigateur] --> [Index] : HTTP
+[Navigateur] --> [Panier] : HTTP
+[Navigateur] --> [CreateProduit] : HTTP
+
+[Index] --> Devises
+[Panier] --> Devises
+
+' Les pages utilisent directement les donnees et le cache
+[Index] --> AppDbContext
+[Panier] --> AppDbContext
+[CreateProduit] --> AppDbContext
+[PanierCompteur] --> AppDbContext
+
+[Index] --> Cache
+[Panier] --> Cache
+[CreateProduit] --> Cache
+
+AppDbContext --> SQL : SQL
+Cache --> Redis : cache + sessions
+@enduml

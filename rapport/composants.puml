@@ -1,0 +1,62 @@
+@startuml
+title Diagramme de composants - Ecommerce AVEC services
+
+skinparam componentStyle uml2
+skinparam shadowing false
+left to right direction
+
+node "Poste du visiteur" {
+  [Navigateur]
+}
+
+node "Serveur ASP.NET Core" {
+  package "Pages Razor" {
+    [CreateProduit]
+    [Index]
+    [Panier]
+    [PanierCompteur]
+  }
+
+  package "Services" {
+    [ProduitService]
+    [PanierService]
+  }
+
+  [Devises] as Devises
+  [AppDbContext] as AppDbContext
+  [Cache] as Cache
+
+  interface IProduitService
+  interface IPanierService
+}
+
+database "SQL Server LocalDB" as SQL
+database "Redis" as Redis
+
+[Navigateur] --> [Index] : HTTP
+[Navigateur] --> [Panier] : HTTP
+[Navigateur] --> [CreateProduit] : HTTP
+
+' Interfaces fournies par les services
+IProduitService - [ProduitService]
+IPanierService - [PanierService]
+
+' Interfaces requises par les pages
+[Index] ..> IProduitService
+[Index] ..> IPanierService
+[CreateProduit] ..> IProduitService
+[Panier] ..> IPanierService
+[PanierCompteur] ..> IPanierService
+
+[Index] --> Devises
+[Panier] --> Devises
+
+' Les services utilisent les donnees et le cache
+[PanierService] --> [ProduitService] : vide le cache
+[ProduitService] --> AppDbContext
+[PanierService] --> AppDbContext
+[ProduitService] --> Cache
+
+AppDbContext --> SQL : SQL
+Cache --> Redis : cache + sessions
+@enduml
