@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using Ecommerce.Data;
 using Ecommerce.Models;
 using Microsoft.EntityFrameworkCore;
@@ -11,12 +13,15 @@ public class PanierService : IPanierService
     private readonly AppDbContext _context;
     private readonly IHttpContextAccessor _accessor;
     private readonly IProduitService _produitService;
+    private readonly ISmsService _smsService;
 
-    public PanierService(AppDbContext context, IHttpContextAccessor accessor, IProduitService produitService)
+    public PanierService(AppDbContext context, IHttpContextAccessor accessor,
+                         IProduitService produitService, ISmsService smsService)
     {
         _context = context;
         _accessor = accessor;
         _produitService = produitService;
+        _smsService = smsService;
     }
 
     private ISession Session => _accessor.HttpContext!.Session;
@@ -112,6 +117,8 @@ public class PanierService : IPanierService
                 return $"Stock insuffisant pour « {ligne.Produit!.Nom} ».";
         }
 
+        var sms = ConstruireSms(panier);   // avant la suppression des lignes
+
         _context.LignesPanier.RemoveRange(panier.Lignes);
         try
         {
@@ -124,7 +131,40 @@ public class PanierService : IPanierService
         await transaction.CommitAsync();
 
         await _produitService.ViderCacheAsync();   // le stock a changé
+
+        // La commande est déjà validée : le résultat du SMS ne la change pas
+        await _smsService.EnvoyerAsync(sms);
         return null;
+    }
+
+    // Texte du SMS : articles, total en MAD et produits dont le stock devient bas.
+    // Sans accents : un SMS accentué est découpé en messages de 70 caractères au lieu de 160.
+    private static string ConstruireSms(Panier panier)
+    {
+        var articles = string.Join(", ", panier.Lignes.Select(l => $"{l.Produit!.Nom} x{l.Quantite}"));
+        var total = panier.Lignes.Sum(l => l.Produit!.Prix * l.Quantite);
+
+        var texte = new StringBuilder($"Nouvelle commande : {articles}. Total : {total.ToString("N2", CultureInfo.InvariantCulture)} DH.");
+
+        // Produit.Stock contient encore l'ancien stock (la mise à jour SQL ne modifie pas l'objet)
+        var bas = panier.Lignes
+            .Select(l => (l.Produit!.Nom, Restant: l.Produit.Stock - l.Quantite))
+            .Where(x => x.Restant <= 5)
+            .Select(x => x.Restant == 0 ? $"{x.Nom} (rupture)" : $"{x.Nom} ({x.Restant})");
+        if (bas.Any()) texte.Append($" Stock bas : {string.Join(", ", bas)}.");
+
+        return SansAccents(texte.ToString(), 300);
+    }
+
+    private static string SansAccents(string texte, int longueurMax)
+    {
+        var sb = new StringBuilder();
+        foreach (var c in texte.Normalize(NormalizationForm.FormD))
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) sb.Append(c);
+        }
+        var resultat = sb.ToString().Normalize(NormalizationForm.FormC);
+        return resultat.Length <= longueurMax ? resultat : resultat[..(longueurMax - 3)] + "...";
     }
 
     private static string? Verifier(Produit produit, int quantite)

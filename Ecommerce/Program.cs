@@ -44,6 +44,17 @@ builder.Services.AddSession(options =>
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IProduitService, ProduitService>();
 builder.Services.AddScoped<IPanierService, PanierService>();
+
+// SMS : "Console" par défaut (simulation) ou "Twilio" (envoi réel), selon la configuration
+builder.Services.Configure<SmsOptions>(builder.Configuration.GetSection(SmsOptions.Section));
+if (builder.Configuration[$"{SmsOptions.Section}:Fournisseur"] == "Twilio")
+{
+    builder.Services.AddHttpClient<ISmsService, TwilioSmsService>(c => c.Timeout = TimeSpan.FromSeconds(5));
+}
+else
+{
+    builder.Services.AddScoped<ISmsService, SmsConsoleService>();
+}
 builder.Services.AddSingleton<DeviseFactory>();
 
 var app = builder.Build();
