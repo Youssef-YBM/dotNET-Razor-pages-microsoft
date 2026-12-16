@@ -94,3 +94,13 @@ Supprimer la base (ATTENTION : efface les donnees) :
 
 Pour passer d'un projet a l'autre :
   cd ..
+
+=== Notifications de commande (Ecommerce avec services) ===
+Par defaut : Console (simulation). Les secrets vont dans user-secrets, jamais dans un fichier.
+cd Ecommerce
+# Gmail (gratuit) : activer la verification en 2 etapes puis creer un "mot de passe d'application"
+dotnet user-secrets set "Notification:Fournisseur" "Gmail"
+dotnet user-secrets set "Notification:GmailUtilisateur" "votre.adresse@gmail.com"
+dotnet user-secrets set "Notification:GmailMotDePasseApplication" "xxxx xxxx xxxx xxxx"
+# Twilio (SMS) : Fournisseur=Twilio + NumeroAdmin, TwilioAccountSid, TwilioAuthToken, TwilioFrom
+dotnet user-secrets list

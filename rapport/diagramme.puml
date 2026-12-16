@@ -55,13 +55,14 @@ package "Services" {
     +RetirerAsync(ligneId)
     +CommanderAsync()
   }
-  interface ISmsService {
-    +EnvoyerAsync(message) : bool
+  interface INotificationService {
+    +EnvoyerAsync(sujet, message) : bool
   }
   class ProduitService
   class PanierService
-  class SmsConsoleService
+  class NotificationConsoleService
   class TwilioSmsService
+  class GmailSmtpService
 }
 
 package "Devise" {
@@ -101,8 +102,9 @@ DbContext <|-- AppDbContext
 IValidatableObject <|.. LignePanier
 IProduitService <|.. ProduitService
 IPanierService <|.. PanierService
-ISmsService <|.. SmsConsoleService
-ISmsService <|.. TwilioSmsService
+INotificationService <|.. NotificationConsoleService
+INotificationService <|.. TwilioSmsService
+INotificationService <|.. GmailSmtpService
 IDeviseStrategy <|.. MadStrategy
 IDeviseStrategy <|.. EurStrategy
 IDeviseStrategy <|.. UsdStrategy
@@ -112,7 +114,7 @@ ProduitService --> AppDbContext
 ProduitService --> IDistributedCache : Redis
 PanierService --> AppDbContext
 PanierService --> "1" IProduitService : utilise
-PanierService --> "1" ISmsService : confirmation de commande
+PanierService --> "1" INotificationService : confirmation de commande
 PanierService --> IHttpContextAccessor : session
 DeviseFactory ..> IDeviseStrategy : crée
 
