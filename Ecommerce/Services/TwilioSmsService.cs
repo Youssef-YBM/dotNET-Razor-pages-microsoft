@@ -4,25 +4,25 @@ using Microsoft.Extensions.Options;
 
 namespace Ecommerce.Services;
 
-// Envoi réel via l'API REST de Twilio (aucun paquet supplémentaire : un simple HttpClient)
-public class TwilioSmsService : ISmsService
+// Envoi d'un SMS via l'API REST de Twilio (aucun paquet supplémentaire : un simple HttpClient). Le sujet est ignoré.
+public class TwilioSmsService : INotificationService
 {
     private readonly HttpClient _http;
-    private readonly SmsOptions _options;
+    private readonly NotificationOptions _options;
     private readonly ILogger<TwilioSmsService> _logger;
 
-    public TwilioSmsService(HttpClient http, IOptions<SmsOptions> options, ILogger<TwilioSmsService> logger)
+    public TwilioSmsService(HttpClient http, IOptions<NotificationOptions> options, ILogger<TwilioSmsService> logger)
     {
         _http = http;
         _options = options.Value;
         _logger = logger;
     }
 
-    public async Task<bool> EnvoyerAsync(string message)
+    public async Task<bool> EnvoyerAsync(string sujet, string message)
     {
         var o = _options;
 
-        if (!SmsOptions.NumeroValide(o.NumeroAdmin) || !SmsOptions.NumeroValide(o.TwilioFrom)
+        if (!NotificationOptions.NumeroValide(o.NumeroAdmin) || !NotificationOptions.NumeroValide(o.TwilioFrom)
             || string.IsNullOrWhiteSpace(o.TwilioAccountSid) || string.IsNullOrWhiteSpace(o.TwilioAuthToken))
         {
             _logger.LogWarning("SMS non envoyé : configuration Twilio incomplète ou numéro invalide (format +212600000000).");

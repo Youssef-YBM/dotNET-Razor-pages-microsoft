@@ -13,15 +13,15 @@ public class PanierService : IPanierService
     private readonly AppDbContext _context;
     private readonly IHttpContextAccessor _accessor;
     private readonly IProduitService _produitService;
-    private readonly ISmsService _smsService;
+    private readonly INotificationService _notificationService;
 
     public PanierService(AppDbContext context, IHttpContextAccessor accessor,
-                         IProduitService produitService, ISmsService smsService)
+                         IProduitService produitService, INotificationService notificationService)
     {
         _context = context;
         _accessor = accessor;
         _produitService = produitService;
-        _smsService = smsService;
+        _notificationService = notificationService;
     }
 
     private ISession Session => _accessor.HttpContext!.Session;
@@ -117,7 +117,7 @@ public class PanierService : IPanierService
                 return $"Stock insuffisant pour « {ligne.Produit!.Nom} ».";
         }
 
-        var sms = ConstruireSms(panier);   // avant la suppression des lignes
+        var message = ConstruireMessage(panier);   // avant la suppression des lignes
 
         _context.LignesPanier.RemoveRange(panier.Lignes);
         try
@@ -132,14 +132,14 @@ public class PanierService : IPanierService
 
         await _produitService.ViderCacheAsync();   // le stock a changé
 
-        // La commande est déjà validée : le résultat du SMS ne la change pas
-        await _smsService.EnvoyerAsync(sms);
+        // La commande est déjà validée : le résultat de la notification ne la change pas
+        await _notificationService.EnvoyerAsync("Nouvelle commande", message);
         return null;
     }
 
-    // Texte du SMS : articles, total en MAD et produits dont le stock devient bas.
+    // Texte de la notification : articles, total en MAD et produits dont le stock devient bas.
     // Sans accents : un SMS accentué est découpé en messages de 70 caractères au lieu de 160.
-    private static string ConstruireSms(Panier panier)
+    private static string ConstruireMessage(Panier panier)
     {
         var articles = string.Join(", ", panier.Lignes.Select(l => $"{l.Produit!.Nom} x{l.Quantite}"));
         var total = panier.Lignes.Sum(l => l.Produit!.Prix * l.Quantite);

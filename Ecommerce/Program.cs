@@ -45,16 +45,21 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IProduitService, ProduitService>();
 builder.Services.AddScoped<IPanierService, PanierService>();
 
-// SMS : "Console" par défaut (simulation) ou "Twilio" (envoi réel), selon la configuration
-builder.Services.Configure<SmsOptions>(builder.Configuration.GetSection(SmsOptions.Section));
-if (builder.Configuration[$"{SmsOptions.Section}:Fournisseur"] == "Twilio")
+// Notifications : "Console" par défaut (simulation), "Twilio" (SMS) ou "Gmail" (e-mail)
+builder.Services.Configure<NotificationOptions>(builder.Configuration.GetSection(NotificationOptions.Section));
+switch (builder.Configuration[$"{NotificationOptions.Section}:Fournisseur"])
 {
-    builder.Services.AddHttpClient<ISmsService, TwilioSmsService>(c => c.Timeout = TimeSpan.FromSeconds(5));
+    case "Twilio":
+        builder.Services.AddHttpClient<INotificationService, TwilioSmsService>(c => c.Timeout = TimeSpan.FromSeconds(5));
+        break;
+    case "Gmail":
+        builder.Services.AddScoped<INotificationService, GmailSmtpService>();
+        break;
+    default:
+        builder.Services.AddScoped<INotificationService, NotificationConsoleService>();
+        break;
 }
-else
-{
-    builder.Services.AddScoped<ISmsService, SmsConsoleService>();
-}
+
 builder.Services.AddSingleton<DeviseFactory>();
 
 var app = builder.Build();
