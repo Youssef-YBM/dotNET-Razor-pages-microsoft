@@ -31,6 +31,8 @@ public class AppDbContext : DbContext
             e.HasKey(p => p.Id);
             e.Property(p => p.SessionId).HasMaxLength(36).IsRequired();
             e.HasIndex(p => p.SessionId).IsUnique();     // un seul panier par session
+            e.Property(p => p.Client).HasMaxLength(30);
+            e.HasIndex(p => p.Client).IsUnique();         // un seul panier par client (null autorisé)
         });
 
         modelBuilder.Entity<LignePanier>(e =>

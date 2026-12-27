@@ -17,7 +17,8 @@
             <div class="container">
                 <a class="navbar-brand marque" asp-page="/Index">Ecommerce</a>
 
-                <a class="lien-panier order-md-last ms-auto @(page == "/Panier" ? "actif" : null)" asp-page="/Panier">
+                <a class="lien-compte order-md-last ms-auto me-2 @(page == "/Connexion" ? "actif" : null)" asp-page="/Connexion">@(Context.Session.GetString("Client") ?? "Connexion")</a>
+                <a class="lien-panier order-md-last @(page == "/Panier" ? "actif" : null)" asp-page="/Panier">
                     Panier @await Component.InvokeAsync("PanierCompteur")
                 </a>
 

@@ -1,0 +1,37 @@
+@page
+@model ConnexionModel
+@{
+    ViewData["Title"] = "Connexion";
+}
+
+<div class="titre-page">
+    <h1>Connexion</h1>
+</div>
+
+@if (Model.Message != null)
+{
+    <div class="message" role="status">@Model.Message</div>
+}
+
+<div class="row">
+    <div class="col-md-7 col-lg-5">
+        @if (Model.Client != null)
+        {
+            <p>Connecté en tant que <strong>@Model.Client</strong>.</p>
+            <form method="post" asp-page-handler="Deconnexion">
+                <button type="submit" class="btn btn-outline-dark">Se déconnecter</button>
+            </form>
+        }
+        else
+        {
+            <p class="text-muted">Entrez votre nom pour retrouver votre panier. Le panier que vous venez de remplir est conservé.</p>
+            <form method="post">
+                <div class="mb-3">
+                    <label for="Nom" class="form-label">Nom d'utilisateur</label>
+                    <input id="Nom" name="Nom" class="form-control" maxlength="30" autocomplete="username" required />
+                </div>
+                <button type="submit" class="btn btn-dark">Se connecter</button>
+            </form>
+        }
+    </div>
+</div>

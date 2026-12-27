@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using System.Text;
 using Ecommerce.Data;
 using Ecommerce.Models;
@@ -9,6 +10,8 @@ namespace Ecommerce.Services;
 public class PanierService : IPanierService
 {
     private const string CleSession = "PanierSessionId";
+    private const string CleClient = "Client";
+    private static readonly Regex NomValide = new("^[a-z0-9._-]{2,30}$");
 
     private readonly AppDbContext _context;
     private readonly IHttpContextAccessor _accessor;
@@ -25,6 +28,8 @@ public class PanierService : IPanierService
     }
 
     private ISession Session => _accessor.HttpContext!.Session;
+
+    public string? Client => Session.GetString(CleClient);
 
     // Le panier lit toujours SQL Server (pas le cache) : le stock est à jour
     public async Task<Panier> ObtenirAsync()
@@ -52,6 +57,7 @@ public class PanierService : IPanierService
         if (panier.Id == 0)
         {
             panier.SessionId = Guid.NewGuid().ToString();
+            panier.Client = Client;   // lié au client connecté (null si visiteur anonyme)
             Session.SetString(CleSession, panier.SessionId);
             _context.Paniers.Add(panier);
         }
@@ -90,6 +96,68 @@ public class PanierService : IPanierService
 
         _context.LignesPanier.Remove(ligne);
         await _context.SaveChangesAsync();
+    }
+
+    // Connexion simplifiée (sans mot de passe) : le nom du client identifie son panier
+    public async Task<string?> ConnecterAsync(string client)
+    {
+        client = (client ?? "").Trim().ToLowerInvariant();
+        if (!NomValide.IsMatch(client))
+            return "Nom invalide : 2 à 30 caractères (lettres, chiffres, point, tiret).";
+
+        // Panier du visiteur anonyme (Id = 0 s'il n'existe pas). Si un autre client était déjà
+        // connecté, son panier ne doit pas être repris : on l'ignore.
+        var visiteur = Client == null ? await ObtenirAsync() : new Panier();
+        Deconnecter();
+
+        var panierClient = await _context.Paniers
+            .Include(p => p.Lignes).ThenInclude(l => l.Produit)
+            .FirstOrDefaultAsync(p => p.Client == client);
+
+        if (panierClient == null)
+        {
+            // Premier passage : le panier du visiteur (s'il existe) devient celui du client
+            if (visiteur.Id != 0)
+            {
+                visiteur.Client = client;
+                await _context.SaveChangesAsync();
+                Session.SetString(CleSession, visiteur.SessionId);
+            }
+        }
+        else
+        {
+            // Le client a déjà un panier : on y ajoute celui du visiteur, puis on le supprime
+            if (visiteur.Id != 0) Fusionner(visiteur, panierClient);
+            await _context.SaveChangesAsync();
+            Session.SetString(CleSession, panierClient.SessionId);
+        }
+
+        Session.SetString(CleClient, client);
+        return null;
+    }
+
+    public void Deconnecter()
+    {
+        Session.Remove(CleClient);
+        Session.Remove(CleSession);   // le panier reste en base, on le retrouvera à la connexion
+    }
+
+    // Additionne les quantités sans dépasser 30 ni le stock
+    private void Fusionner(Panier visiteur, Panier panierClient)
+    {
+        foreach (var ligne in visiteur.Lignes)
+        {
+            var existante = panierClient.Lignes.FirstOrDefault(l => l.ProduitId == ligne.ProduitId);
+            var quantite = Math.Min((existante?.Quantite ?? 0) + ligne.Quantite,
+                                    Math.Min(LignePanier.QuantiteMax, ligne.Produit!.Stock));
+            if (quantite < 1) continue;
+
+            if (existante == null)
+                panierClient.Lignes.Add(new LignePanier { ProduitId = ligne.ProduitId, Produit = ligne.Produit, Quantite = quantite });
+            else
+                existante.Quantite = quantite;
+        }
+        _context.Paniers.Remove(visiteur);
     }
 
     // Commande : diminue le stock puis vide le panier, tout ou rien (transaction)
