@@ -104,3 +104,21 @@ dotnet user-secrets set "Notification:GmailUtilisateur" "votre.adresse@gmail.com
 dotnet user-secrets set "Notification:GmailMotDePasseApplication" "xxxx xxxx xxxx xxxx"
 # Twilio (SMS) : Fournisseur=Twilio + NumeroAdmin, TwilioAccountSid, TwilioAuthToken, TwilioFrom
 dotnet user-secrets list
+
+=== Livrable : panier, promotions, benchmark, diagrammes ===
+# Appliquer la migration (colonne Client du panier)
+cd Ecommerce
+dotnet ef database update
+# Codes promotion a saisir dans la page Panier : PROMO10, BIENVENUE, LOT3
+# Connexion : page "Connexion" (un nom d'utilisateur) pour retrouver son panier
+
+# Benchmarks (Redis doit tourner : docker start ecommerce-redis)
+cd Ecommerce.Benchmarks
+dotnet run -c Release -- --filter "*Catalogue*"
+dotnet run -c Release -- --filter "*Panier*"
+# Etude Docker : Redis mesure dans le conteneur
+docker exec ecommerce-redis redis-benchmark -q -t get,set -n 20000 -d 2000 -c 1
+
+# Diagrammes PlantUML -> PNG (rapport/img), necessite java et plantuml.jar
+cd rapport/diagrammes
+java -jar plantuml.jar -tpng -charset UTF-8 -o ../img *.puml

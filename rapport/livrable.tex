@@ -6,10 +6,12 @@
 \usepackage[margin=1.8cm]{geometry}
 \usepackage{lmodern}
 \usepackage{xcolor}
+\usepackage{graphicx}
 \usepackage{listings}
 \usepackage{booktabs}
 \usepackage{tabularx}
 \usepackage{titlesec}
+\usepackage{float}
 
 \frenchsetup{AutoSpacePunctuation=false}
 \definecolor{bleu}{RGB}{0,70,140}
@@ -42,20 +44,32 @@
 
 \begin{document}
 
-{\Large\bfseries\color{bleu} Livrable -- Panier persistant\par}
+{\Large\bfseries\color{bleu} Livrable -- Panier persistant, Repository, Strategy et benchmark\par}
 \vspace{2pt}
 \textbf{ERRAMI Youssef} \hfill ILISI 2 -- Développement .NET -- 2026\par
 \vspace{2pt}
-Projet \texttt{Ecommerce} (ASP.NET Core Razor Pages, EF Core, SQL Server). Ce document traite les trois premiers points du livrable.
+Projet \texttt{Ecommerce} (ASP.NET Core Razor Pages, EF Core, SQL Server, Redis).
+
+\section{Vue d'ensemble du livrable}
+
+\begin{tableau}{Point du livrable}{Réalisation}
+1. Panier persistant & Tables \texttt{Paniers} et \texttt{LignesPanier} en base ; la session ne garde que l'identifiant. \\
+2. Ajouter, modifier, supprimer la quantité & \texttt{CartService} : \texttt{AjouterAsync}, \texttt{ModifierQuantiteAsync}, \texttt{RetirerAsync}, avec les règles quantité 1 à 30 et stock. \\
+3. Retrouver le panier après déconnexion / reconnexion & Page \texttt{Connexion}, colonne \texttt{Client}, fusion des paniers. \\
+4. \texttt{ProductRepository} et \texttt{CartService} & \texttt{IProductRepository} / \texttt{ProductRepository} (accès aux produits), \texttt{ICartService} / \texttt{CartService} (logique du panier). \\
+5. Pattern Strategy pour les promotions & \texttt{IPromotionStrategy} et trois promotions (\texttt{PROMO10}, \texttt{BIENVENUE}, \texttt{LOT3}), choisies par \texttt{PromotionFactory}. \\
+6. Benchmark (y compris Docker) & BenchmarkDotNet : catalogue (SQL, Redis, mémoire) et panier ; étude de Redis dans Docker. \\
+7. Diagrammes & Diagramme de classes et quatre diagrammes de séquence (section 7). \\
+\end{tableau}
 
 \section{Panier persistant}
 
-\detail{Persistant = le panier est enregistré dans la base de données, pas seulement en mémoire.} Il survit donc à la fermeture du navigateur et au redémarrage de l'application.
+\detail{Persistant = le panier est enregistré dans la base de données, pas seulement en mémoire.} Il survit à la fermeture du navigateur et au redémarrage de l'application.
 
 \begin{tableau}{Élément}{Rôle}
-Table \texttt{Paniers} & Un panier : \texttt{Id}, \texttt{SessionId} (le visiteur), \texttt{Client} (le nom du client connecté, vide pour un visiteur). \\
+Table \texttt{Paniers} & Un panier : \texttt{Id}, \texttt{SessionId} (le visiteur), \texttt{Client} (nom du client connecté, vide pour un visiteur). \\
 Table \texttt{LignesPanier} & Une ligne = un produit et sa quantité (\texttt{PanierId}, \texttt{ProduitId}, \texttt{Quantite}). \\
-Relation 1-N & Un panier a plusieurs lignes, une ligne appartient à un seul panier. \\
+Relation 1-N & Un panier a plusieurs lignes ; une ligne appartient à un seul panier. \\
 Session (cookie) & Contient seulement l'identifiant du panier, pas les produits. \\
 \end{tableau}
 
@@ -63,15 +77,13 @@ Session (cookie) & Contient seulement l'identifiant du panier, pas les produits.
 
 \section{Ajouter, modifier et supprimer la quantité}
 
-Tout est dans \texttt{PanierService}. Les pages (\texttt{Index}, \texttt{Panier}) appellent seulement ces méthodes.
+Tout est dans \texttt{CartService}. Les pages appellent seulement ces méthodes.
 
 \begin{tableau}{Méthode}{Ce qu'elle fait}
 \texttt{AjouterAsync(produitId)} & Ajoute 1 article, ou augmente la ligne existante. Crée le panier au premier ajout. \\
 \texttt{ModifierQuantiteAsync(ligneId, q)} & Remplace la quantité d'une ligne. \\
 \texttt{RetirerAsync(ligneId)} & Supprime la ligne. \\
 \end{tableau}
-
-Les règles sont vérifiées au même endroit, par une seule méthode :
 
 \begin{lstlisting}[language={[Sharp]C}]
 private static string? Verifier(Produit produit, int quantite)
@@ -84,9 +96,7 @@ private static string? Verifier(Produit produit, int quantite)
 }
 \end{lstlisting}
 
-\detail{Une méthode qui retourne un texte donne un message d'erreur, ou \texttt{null} si tout va bien.} La page affiche ce message. On ne peut jamais enregistrer une quantité hors limites : la même règle existe aussi dans le modèle (\texttt{[Range(1,30)]}) et dans \texttt{SaveChanges}.
-
-\textbf{Sécurité.} Modifier ou retirer cherche la ligne \emph{dans le panier du visiteur seulement}, donc impossible d'agir sur le panier d'un autre avec un identifiant deviné.
+\detail{Une méthode qui retourne un texte donne un message d'erreur, ou \texttt{null} si tout va bien.} La même règle existe aussi dans le modèle (\texttt{[Range(1,30)]}) et dans \texttt{SaveChanges}. Modifier ou retirer cherche la ligne \emph{dans le panier du visiteur seulement} : impossible d'agir sur le panier d'un autre.
 
 \section{Retrouver le panier après déconnexion et reconnexion}
 
@@ -94,48 +104,159 @@ private static string? Verifier(Produit produit, int quantite)
 Avec seulement la session, le panier est lié au cookie. Si on se déconnecte ou si on change de navigateur, on ne retrouve plus rien.
 
 \subsection{La solution}
-On ajoute une \textbf{connexion simple} : le visiteur donne un nom. Ce nom est enregistré dans la colonne \texttt{Client} du panier (index unique : un panier par client). À la connexion, on retrouve le panier par ce nom, quel que soit le cookie.
+Une \textbf{connexion simple} : le visiteur donne un nom, enregistré dans la colonne \texttt{Client} du panier (index unique : un panier par client). À la connexion, on retrouve le panier par ce nom, quel que soit le cookie.
 
 \begin{tableau}{Situation à la connexion}{Résultat}
-Le client n'a jamais eu de panier & Le panier du visiteur devient le sien (\texttt{Client} = son nom). \\
+Le client n'a jamais eu de panier & Le panier du visiteur devient le sien. \\
 Le client a déjà un panier & On le retrouve. S'il avait aussi rempli un panier avant de se connecter, on \textbf{fusionne} : quantités additionnées sans dépasser 30 ni le stock, puis l'ancien panier est supprimé. \\
 Déconnexion & On oublie le nom dans la session. Le panier \textbf{reste en base}. \\
 \end{tableau}
 
+\textbf{Limite à connaître.} Pas de mot de passe : c'est une simulation suffisante pour montrer la persistance. En production : ASP.NET Core Identity, avec la même logique (le panier est lié à l'identifiant de l'utilisateur).
+
+\section{ProductRepository et CartService}
+
+\subsection{Rôle de chaque classe}
+\begin{tableau}{Classe}{Rôle}
+\texttt{IProductRepository} / \texttt{ProductRepository} & \textbf{Accès aux données} des produits : lire, ajouter, retirer du stock. Seule classe qui connaît la table \texttt{Produits}. \\
+\texttt{ProduitService} & Catalogue avec cache Redis (cache-aside). Demande les produits au repository. \\
+\texttt{ICartService} / \texttt{CartService} & \textbf{Logique du panier} : ajout, modification, connexion, promotion, commande. \\
+Pages (\texttt{IndexModel}, \texttt{PanierModel}, \dots) & Reçoivent la requête, appellent un service, affichent le résultat. Aucune logique métier. \\
+\end{tableau}
+
+\subsection{Pourquoi un repository ?}
+\begin{itemize}
+\item Les services ne dépendent plus d'EF Core pour les produits : ils dépendent d'une \emph{interface}.
+\item On peut changer la source (autre base, API) sans toucher à \texttt{CartService}.
+\item On peut remplacer le repository par un faux dans les tests.
+\end{itemize}
+
 \begin{lstlisting}[language={[Sharp]C}]
-public async Task<string?> ConnecterAsync(string client)
+public interface IProductRepository
 {
-    // 1. nom valide ? (2 a 30 caracteres : lettres, chiffres, . _ -)
-    // 2. panier du visiteur (anonyme) avant la connexion
-    // 3. panier deja enregistre pour ce client ?
-    //      non -> le panier du visiteur devient celui du client
-    //      oui -> fusion du panier du visiteur dans celui du client
-    // 4. la session retient le nom du client et l'identifiant du panier
+    Task<List<Produit>> GetAllAsync();
+    Task<Produit?> GetByIdAsync(int id);
+    Task AddAsync(Produit produit);
+    Task<bool> DecrementStockAsync(int id, int quantite);   // false si stock insuffisant
 }
 \end{lstlisting}
 
-\subsection{Pages concernées}
-\texttt{Connexion.cshtml} : formulaire (nom) ou, si connecté, bouton « Se déconnecter ». L'en-tête affiche le nom du client à la place du mot « Connexion ». Après la connexion, on arrive sur le panier retrouvé.
+\textbf{Stock et transaction.} \texttt{DecrementStockAsync} exécute \texttt{UPDATE ... SET Stock = Stock - q WHERE Id = ... AND Stock >= q}. La condition empêche un stock négatif si deux clients commandent en même temps. Le repository et \texttt{CartService} partagent le même \texttt{DbContext} (injecté une fois par requête) : le décrément fait partie de la transaction de la commande, et tout est annulé si une ligne échoue.
 
-\subsection{Limite à connaître}
-La connexion n'a \textbf{pas de mot de passe} : c'est une simulation qui suffit pour montrer la persistance. Dans une vraie application on utiliserait ASP.NET Core Identity (mot de passe haché, cookie d'authentification) et on lierait le panier à l'identifiant de l'utilisateur, avec exactement la même logique.
+\textbf{Injection de dépendances.} Dans \texttt{Program.cs} : \texttt{AddScoped<IProductRepository, ProductRepository>()}, \texttt{AddScoped<ICartService, CartService>()}. Le conteneur fournit le repository au constructeur de \texttt{CartService}.
 
-\section{Tests réalisés}
-Sur une base temporaire (supprimée ensuite), avec un script qui simule deux navigateurs différents.
+\section{Pattern Strategy : les promotions}
 
-\begin{tableau}{Scénario}{Résultat}
-Visiteur ajoute 2 claviers puis se connecte & Le panier contient 2 claviers. \\
-Quantité mise à 3, souris ajoutée, une ligne retirée & Panier : clavier $\times 3$. \\
-Déconnexion & Panier affiché vide. \\
-\textbf{Autre navigateur}, reconnexion avec le même nom & Panier retrouvé : clavier $\times 3$. \\
-Visiteur avec 2 claviers + écran se connecte (client ayant déjà 3 claviers) & Fusion : clavier $\times 5$, écran $\times 1$. \\
-Autre client (sara) & Son panier est vide. \\
-Nom invalide (\texttt{a b!}) & Message d'erreur, pas de connexion. \\
+\textbf{Idée.} Plusieurs façons de calculer une remise, interchangeables derrière une même interface. Pour ajouter une promotion, on ajoute une classe, sans modifier \texttt{CartService}.
+
+\begin{lstlisting}[language={[Sharp]C}]
+public interface IPromotionStrategy
+{
+    string Code { get; }
+    string Libelle { get; }
+    decimal CalculerRemise(Panier panier);     // montant en MAD
+}
+\end{lstlisting}
+
+\begin{tableau}{Code}{Stratégie (classe) et règle}
+\texttt{PROMO10} & \texttt{PourcentagePromotion} : 10 \% sur le panier. \\
+\texttt{BIENVENUE} & \texttt{MontantFixePromotion} : 100 MAD de remise dès 1000 MAD d'achat. \\
+\texttt{LOT3} & \texttt{RemiseQuantitePromotion} : 15 \% à partir de 3 articles. \\
+(aucun) & \texttt{AucunePromotion} : remise nulle (évite de tester \texttt{null}). \\
 \end{tableau}
+
+\textbf{Factory.} \texttt{PromotionFactory.Creer(code)} retourne la stratégie correspondant au code saisi, ou \texttt{AucunePromotion}. Le code est gardé dans la session. La remise est calculée en MAD puis convertie dans la devise affichée (autre Strategy, déjà existante : \texttt{IDeviseStrategy}). Elle ne peut jamais dépasser le total. Après une commande, le code est effacé : la promotion ne sert qu'une fois, et le message de confirmation indique le total après remise.
+
+\textbf{Tests} (panier de 3 claviers à 450 MAD = 1350 MAD) :
+
+\begin{tableau}{Code saisi}{Résultat observé}
+(aucun) & Total 1350,00 DH. \\
+\texttt{FAUX} & Message « Code promotion inconnu. », total inchangé. \\
+\texttt{promo10} (minuscules acceptées) & Remise 135,00, total 1215,00 DH. \\
+\texttt{BIENVENUE} & Remise 100,00, total 1250,00 DH. \\
+\texttt{LOT3} & Remise 202,50, total 1147,50 DH. \\
+\texttt{LOT3}, devise EUR & Remise 18,75 \texteuro, total 106,26 \texteuro. \\
+Panier de 2 articles (900 MAD) & \texttt{LOT3} et \texttt{BIENVENUE} sans effet. \\
+Commande avec \texttt{PROMO10} & Notification : total 1215,00 DH ; stock 15 $\rightarrow$ 12 ; promotion effacée ensuite. \\
+\end{tableau}
+
+\section{Benchmark}
+
+Outil : BenchmarkDotNet (mode Release). Mesures sur la machine de développement (SQL Server LocalDB, Redis dans Docker, un seul utilisateur). Temps moyen par opération.
+
+\subsection{Catalogue : SQL Server, cache Redis, cache mémoire}
+
+\begin{tableau}{Produits}{SQL Server \quad / \quad Redis (Docker) \quad / \quad cache mémoire}
+4 & 227 \textmu s \quad / \quad 807 \textmu s \quad / \quad 1,9 \textmu s \\
+100 & 283 \textmu s \quad / \quad 1\,269 \textmu s \quad / \quad 28 \textmu s \\
+1000 & 818 \textmu s \quad / \quad 2\,365 \textmu s \quad / \quad 727 \textmu s \\
+\end{tableau}
+
+\textbf{Lecture.} Dans ce test, \textbf{Redis est plus lent que SQL Server} (3 à 4,5 fois pour 4 et 100 produits). Raison : SQL Server est local et sa requête est simple ; Redis ajoute un aller-retour réseau et la conversion JSON. Le cache mémoire est le plus rapide pour de petits catalogues. Redis devient utile quand la base est distante ou chargée, quand plusieurs serveurs partagent le même cache, ou quand les sessions doivent survivre à un redémarrage (c'est son rôle dans ce projet : sessions et panier retrouvés après redémarrage).
+
+\subsection{Panier : opérations sur la base}
+
+\begin{tableau}{Opération (SQL Server)}{1 ligne \quad / \quad 10 lignes \quad / \quad 30 lignes}
+Retrouver le panier d'un client & 304 \textmu s \quad / \quad 260 \textmu s \quad / \quad 365 \textmu s \\
+Modifier une quantité & 1\,104 \textmu s \quad / \quad 675 \textmu s \quad / \quad 614 \textmu s \\
+Ajouter puis retirer une ligne & 827 \textmu s \quad / \quad 761 \textmu s \quad / \quad 776 \textmu s \\
+Calculer une promotion (mémoire) & 31 ns \quad / \quad 138 ns \quad / \quad 370 ns \\
+\end{tableau}
+
+\textbf{Lecture.} Retrouver un panier (index sur \texttt{Client}) prend environ 0,3 ms, même avec 30 lignes : la persistance est peu coûteuse. Les écritures (modifier, ajouter) coûtent 2 à 3 fois plus, normal : validation, UPDATE et aller-retour en base ; leurs écarts entre exécutions sont grands, donc ces chiffres sont indicatifs. Le calcul d'une promotion prend moins d'une microseconde : \textbf{le pattern Strategy ne coûte rien} en performance.
+
+\subsection{Étude Docker}
+Redis tourne dans un conteneur Docker (\texttt{redis:7-alpine}, port 6379 publié sur \texttt{127.0.0.1}). Deux mesures :
+
+\begin{tableau}{Mesure}{Résultat}
+\texttt{redis-benchmark} \emph{dans} le conteneur (GET / SET de 2 Ko, 1 client) & environ 36 \textmu s par GET et 38 \textmu s par SET (25\,000 requêtes/s). \\
+Lecture du catalogue (4 produits) depuis l'application .NET sur l'hôte & environ 807 \textmu s. \\
+\end{tableau}
+
+\textbf{Lecture.} Redis lui-même est très rapide (quelques dizaines de microsecondes). Le temps vu par l'application (environ 20 fois plus) vient du réseau Docker (port publié), de la connexion, de la sérialisation JSON et du client. Docker est donc excellent pour installer Redis en une commande, mais il ajoute un coût de communication.
+
+\textbf{Limite.} Nous n'avons pas mesuré SQL Server dans Docker : l'image (environ 1,5 Go) demande aussi d'accepter la licence de Microsoft ; ce test reste possible avec la même méthode.
+
+\section{Diagrammes}
+
+\subsection{Diagramme de classes}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,height=0.82\textheight,keepaspectratio]{img/classes.png}
+\caption{Classes du projet : pages, services, repository, stratégies de promotion, modèles.}
+\end{figure}
+
+\detail{Lecture :} les pages dépendent d'\emph{interfaces} (\texttt{ICartService}, \texttt{IProduitService}), jamais des classes concrètes. \texttt{CartService} utilise le repository, la factory de promotions et le service de notification. Un panier contient plusieurs lignes (composition) ; chaque ligne désigne un produit.
+
+\subsection{Diagrammes de séquence}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{img/seq_ajout.png}
+\caption{Ajouter un produit au panier (point 2).}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{img/seq_modification.png}
+\caption{Modifier la quantité et retirer une ligne (point 2).}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{img/seq_connexion.png}
+\caption{Connexion, panier retrouvé ou fusionné, déconnexion (point 3).}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{img/seq_commande.png}
+\caption{Commande : transaction, stock, promotion, cache et notification (points 4 et 5).}
+\end{figure}
 
 \section{Questions possibles à l'oral}
 
-\textbf{Où est stocké le panier ?} Dans SQL Server (tables \texttt{Paniers} et \texttt{LignesPanier}). La session ne garde que l'identifiant.
+\textbf{Où est stocké le panier ?} Dans SQL Server (\texttt{Paniers} et \texttt{LignesPanier}). La session ne garde que l'identifiant.
 
 \textbf{Comment retrouve-t-on le panier après reconnexion ?} Par la colonne \texttt{Client} : on cherche le panier dont \texttt{Client} est égal au nom saisi.
 
@@ -143,8 +264,14 @@ Nom invalide (\texttt{a b!}) & Message d'erreur, pas de connexion. \\
 
 \textbf{Pourquoi un index unique sur \texttt{Client} ?} Pour garantir un seul panier par client. Les visiteurs ont \texttt{Client} vide : plusieurs valeurs vides sont autorisées.
 
-\textbf{Pourquoi la logique est dans un service et pas dans les pages ?} Pour garder les pages courtes, réutiliser la logique (le compteur de l'en-tête appelle le même service) et pouvoir la tester.
+\textbf{Quelle différence entre le repository et le service ?} Le repository sait \emph{où et comment} lire ou écrire les données ; le service sait \emph{quoi faire} (règles, panier, promotion, commande).
 
-\textbf{Quelle est la limite de la connexion ?} Pas de mot de passe : tout le monde peut ouvrir le panier de n'importe quel nom. En production, on utilise ASP.NET Core Identity.
+\textbf{Pourquoi le décrément du stock est une requête SQL conditionnelle ?} Pour qu'il soit atomique : deux commandes simultanées ne peuvent pas rendre le stock négatif.
+
+\textbf{Où est le pattern Strategy ?} \texttt{IPromotionStrategy} et ses implémentations (promotions), \texttt{IDeviseStrategy} (devises). Choix par une factory.
+
+\textbf{Pourquoi Redis est plus lent dans votre benchmark ?} Réseau et JSON ajoutés pour une base locale et rapide. Il sert surtout à partager sessions et cache entre serveurs.
+
+\textbf{Quelle est la limite de la connexion ?} Pas de mot de passe : tout le monde peut ouvrir le panier de n'importe quel nom. En production, ASP.NET Core Identity.
 
 \end{document}
