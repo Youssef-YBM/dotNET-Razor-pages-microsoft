@@ -1,0 +1,150 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage[margin=1.8cm]{geometry}
+\usepackage{lmodern}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{titlesec}
+
+\frenchsetup{AutoSpacePunctuation=false}
+\definecolor{bleu}{RGB}{0,70,140}
+\definecolor{fond}{RGB}{246,247,249}
+\titleformat{\section}{\large\bfseries\color{bleu}}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries\color{bleu}}{}{0em}{}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+\titlespacing*{\subsection}{0pt}{6pt}{2pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+
+\newcommand{\detail}[1]{\textcolor{bleu}{#1}}
+\newcolumntype{D}{>{\raggedright\arraybackslash\leavevmode\color{bleu}}X}
+\newenvironment{tableau}[2]
+  {\par\smallskip
+   \tabularx{\textwidth}{@{}p{4.6cm}D@{}}
+   \toprule
+   \textbf{#1} & \textcolor{black}{\textbf{#2}} \\
+   \midrule}
+  {\bottomrule
+   \endtabularx\par}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize, backgroundcolor=\color{fond},
+  commentstyle=\color{bleu}, keywordstyle=\bfseries,
+  frame=leftline, framerule=1.5pt, rulecolor=\color{bleu},
+  xleftmargin=8pt, aboveskip=4pt, belowskip=2pt,
+  breaklines=true, columns=fullflexible, keepspaces=true, showstringspaces=false
+}
+
+\begin{document}
+
+{\Large\bfseries\color{bleu} Livrable -- Panier persistant\par}
+\vspace{2pt}
+\textbf{ERRAMI Youssef} \hfill ILISI 2 -- Développement .NET -- 2026\par
+\vspace{2pt}
+Projet \texttt{Ecommerce} (ASP.NET Core Razor Pages, EF Core, SQL Server). Ce document traite les trois premiers points du livrable.
+
+\section{Panier persistant}
+
+\detail{Persistant = le panier est enregistré dans la base de données, pas seulement en mémoire.} Il survit donc à la fermeture du navigateur et au redémarrage de l'application.
+
+\begin{tableau}{Élément}{Rôle}
+Table \texttt{Paniers} & Un panier : \texttt{Id}, \texttt{SessionId} (le visiteur), \texttt{Client} (le nom du client connecté, vide pour un visiteur). \\
+Table \texttt{LignesPanier} & Une ligne = un produit et sa quantité (\texttt{PanierId}, \texttt{ProduitId}, \texttt{Quantite}). \\
+Relation 1-N & Un panier a plusieurs lignes, une ligne appartient à un seul panier. \\
+Session (cookie) & Contient seulement l'identifiant du panier, pas les produits. \\
+\end{tableau}
+
+\textbf{Pourquoi pas tout en session ?} Une session expire (2 h) et disparaît avec le cookie. La base garde le panier aussi longtemps qu'on le veut.
+
+\section{Ajouter, modifier et supprimer la quantité}
+
+Tout est dans \texttt{PanierService}. Les pages (\texttt{Index}, \texttt{Panier}) appellent seulement ces méthodes.
+
+\begin{tableau}{Méthode}{Ce qu'elle fait}
+\texttt{AjouterAsync(produitId)} & Ajoute 1 article, ou augmente la ligne existante. Crée le panier au premier ajout. \\
+\texttt{ModifierQuantiteAsync(ligneId, q)} & Remplace la quantité d'une ligne. \\
+\texttt{RetirerAsync(ligneId)} & Supprime la ligne. \\
+\end{tableau}
+
+Les règles sont vérifiées au même endroit, par une seule méthode :
+
+\begin{lstlisting}[language={[Sharp]C}]
+private static string? Verifier(Produit produit, int quantite)
+{
+    if (quantite < 1 || quantite > LignePanier.QuantiteMax)   // 30
+        return "La quantite doit etre comprise entre 1 et 30.";
+    if (quantite > produit.Stock)
+        return "Stock insuffisant ...";
+    return null;                                               // tout va bien
+}
+\end{lstlisting}
+
+\detail{Une méthode qui retourne un texte donne un message d'erreur, ou \texttt{null} si tout va bien.} La page affiche ce message. On ne peut jamais enregistrer une quantité hors limites : la même règle existe aussi dans le modèle (\texttt{[Range(1,30)]}) et dans \texttt{SaveChanges}.
+
+\textbf{Sécurité.} Modifier ou retirer cherche la ligne \emph{dans le panier du visiteur seulement}, donc impossible d'agir sur le panier d'un autre avec un identifiant deviné.
+
+\section{Retrouver le panier après déconnexion et reconnexion}
+
+\subsection{Le problème}
+Avec seulement la session, le panier est lié au cookie. Si on se déconnecte ou si on change de navigateur, on ne retrouve plus rien.
+
+\subsection{La solution}
+On ajoute une \textbf{connexion simple} : le visiteur donne un nom. Ce nom est enregistré dans la colonne \texttt{Client} du panier (index unique : un panier par client). À la connexion, on retrouve le panier par ce nom, quel que soit le cookie.
+
+\begin{tableau}{Situation à la connexion}{Résultat}
+Le client n'a jamais eu de panier & Le panier du visiteur devient le sien (\texttt{Client} = son nom). \\
+Le client a déjà un panier & On le retrouve. S'il avait aussi rempli un panier avant de se connecter, on \textbf{fusionne} : quantités additionnées sans dépasser 30 ni le stock, puis l'ancien panier est supprimé. \\
+Déconnexion & On oublie le nom dans la session. Le panier \textbf{reste en base}. \\
+\end{tableau}
+
+\begin{lstlisting}[language={[Sharp]C}]
+public async Task<string?> ConnecterAsync(string client)
+{
+    // 1. nom valide ? (2 a 30 caracteres : lettres, chiffres, . _ -)
+    // 2. panier du visiteur (anonyme) avant la connexion
+    // 3. panier deja enregistre pour ce client ?
+    //      non -> le panier du visiteur devient celui du client
+    //      oui -> fusion du panier du visiteur dans celui du client
+    // 4. la session retient le nom du client et l'identifiant du panier
+}
+\end{lstlisting}
+
+\subsection{Pages concernées}
+\texttt{Connexion.cshtml} : formulaire (nom) ou, si connecté, bouton « Se déconnecter ». L'en-tête affiche le nom du client à la place du mot « Connexion ». Après la connexion, on arrive sur le panier retrouvé.
+
+\subsection{Limite à connaître}
+La connexion n'a \textbf{pas de mot de passe} : c'est une simulation qui suffit pour montrer la persistance. Dans une vraie application on utiliserait ASP.NET Core Identity (mot de passe haché, cookie d'authentification) et on lierait le panier à l'identifiant de l'utilisateur, avec exactement la même logique.
+
+\section{Tests réalisés}
+Sur une base temporaire (supprimée ensuite), avec un script qui simule deux navigateurs différents.
+
+\begin{tableau}{Scénario}{Résultat}
+Visiteur ajoute 2 claviers puis se connecte & Le panier contient 2 claviers. \\
+Quantité mise à 3, souris ajoutée, une ligne retirée & Panier : clavier $\times 3$. \\
+Déconnexion & Panier affiché vide. \\
+\textbf{Autre navigateur}, reconnexion avec le même nom & Panier retrouvé : clavier $\times 3$. \\
+Visiteur avec 2 claviers + écran se connecte (client ayant déjà 3 claviers) & Fusion : clavier $\times 5$, écran $\times 1$. \\
+Autre client (sara) & Son panier est vide. \\
+Nom invalide (\texttt{a b!}) & Message d'erreur, pas de connexion. \\
+\end{tableau}
+
+\section{Questions possibles à l'oral}
+
+\textbf{Où est stocké le panier ?} Dans SQL Server (tables \texttt{Paniers} et \texttt{LignesPanier}). La session ne garde que l'identifiant.
+
+\textbf{Comment retrouve-t-on le panier après reconnexion ?} Par la colonne \texttt{Client} : on cherche le panier dont \texttt{Client} est égal au nom saisi.
+
+\textbf{Et si le client avait déjà un panier avant de se connecter ?} On fusionne les deux, en respectant la limite de 30 et le stock.
+
+\textbf{Pourquoi un index unique sur \texttt{Client} ?} Pour garantir un seul panier par client. Les visiteurs ont \texttt{Client} vide : plusieurs valeurs vides sont autorisées.
+
+\textbf{Pourquoi la logique est dans un service et pas dans les pages ?} Pour garder les pages courtes, réutiliser la logique (le compteur de l'en-tête appelle le même service) et pouvoir la tester.
+
+\textbf{Quelle est la limite de la connexion ?} Pas de mot de passe : tout le monde peut ouvrir le panier de n'importe quel nom. En production, on utilise ASP.NET Core Identity.
+
+\end{document}
