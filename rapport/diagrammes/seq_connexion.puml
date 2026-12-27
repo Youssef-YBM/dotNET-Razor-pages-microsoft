@@ -1,0 +1,39 @@
+@startuml
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam sequence {
+  ParticipantBorderColor #00468C
+  ParticipantBackgroundColor #F6F7F9
+  ArrowColor #00468C
+  LifeLineBorderColor #00468C
+}
+autonumber
+actor Client
+participant "ConnexionModel" as Page
+participant "CartService" as Cart
+participant "Session" as Session
+database "SQL Server" as DB
+
+Client -> Page : POST /Connexion (Nom = "youssef")
+Page -> Cart : ConnecterAsync("youssef")
+Cart -> Cart : nom valide ? (2 à 30 caractères)
+Cart -> Session : lire le panier du visiteur
+Cart -> DB : SELECT Paniers WHERE Client = 'youssef'
+alt le client n'a pas encore de panier
+  Cart -> DB : UPDATE Paniers SET Client = 'youssef' (panier du visiteur)
+  Cart -> Session : mémoriser SessionId du panier
+else le client a déjà un panier
+  Cart -> Cart : Fusionner (quantités additionnées, max 30 et stock)
+  Cart -> DB : UPDATE lignes + DELETE panier du visiteur
+  Cart -> Session : mémoriser SessionId du panier du client
+end
+Cart -> Session : mémoriser Client = "youssef"
+Cart --> Page : null
+Page --> Client : redirection vers /Panier (panier retrouvé)
+
+== Déconnexion ==
+Client -> Page : POST ?handler=Deconnexion
+Page -> Cart : Deconnecter()
+Cart -> Session : oublier Client et SessionId
+note right : le panier reste en base de données
+@enduml

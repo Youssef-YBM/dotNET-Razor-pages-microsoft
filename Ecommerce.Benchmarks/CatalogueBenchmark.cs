@@ -1,6 +1,7 @@
 using BenchmarkDotNet.Attributes;
 using Ecommerce.Data;
 using Ecommerce.Models;
+using Ecommerce.Repositories;
 using Ecommerce.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
@@ -77,7 +78,7 @@ public class CatalogueBenchmark
     private async Task<int> Lire(IDistributedCache cache)
     {
         await using var context = new AppDbContext(_options);
-        var service = new ProduitService(context, cache, NullLogger<ProduitService>.Instance);
+        var service = new ProduitService(new ProductRepository(context), cache, NullLogger<ProduitService>.Instance);
         return (await service.ObtenirTousAsync()).Count;
     }
 }

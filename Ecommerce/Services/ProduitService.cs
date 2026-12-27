@@ -1,7 +1,6 @@
 using System.Text.Json;
-using Ecommerce.Data;
+using Ecommerce.Repositories;
 using Ecommerce.Models;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 
 namespace Ecommerce.Services;
@@ -12,14 +11,14 @@ public class ProduitService : IProduitService
 {
     public const string CleCache = "produits";
 
-    private readonly AppDbContext _context;
+    private readonly IProductRepository _repository;
     private readonly IDistributedCache _cache;
     private readonly ILogger<ProduitService> _logger;
 
     // Les dépendances sont fournies par le conteneur (injection par constructeur)
-    public ProduitService(AppDbContext context, IDistributedCache cache, ILogger<ProduitService> logger)
+    public ProduitService(IProductRepository repository, IDistributedCache cache, ILogger<ProduitService> logger)
     {
-        _context = context;
+        _repository = repository;
         _cache = cache;
         _logger = logger;
     }
@@ -37,7 +36,7 @@ public class ProduitService : IProduitService
             _logger.LogWarning("Cache indisponible (lecture) : {Message}", ex.Message);
         }
 
-        var produits = await _context.Produits.AsNoTracking().ToListAsync();   // lecture SQL
+        var produits = await _repository.GetAllAsync();   // lecture SQL (via le repository)
 
         try
         {
@@ -54,8 +53,7 @@ public class ProduitService : IProduitService
 
     public async Task AjouterAsync(Produit produit)
     {
-        _context.Produits.Add(produit);
-        await _context.SaveChangesAsync();
+        await _repository.AddAsync(produit);
         await ViderCacheAsync();
     }
 

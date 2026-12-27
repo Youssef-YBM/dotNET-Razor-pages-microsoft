@@ -17,4 +17,8 @@ public class Panier
     public string? Client { get; set; }
 
     public List<LignePanier> Lignes { get; set; } = new();
+
+    // Propriétés calculées (sans setter : EF Core ne les enregistre pas). Prix en MAD.
+    public decimal SousTotal => Lignes.Sum(l => (l.Produit?.Prix ?? 0m) * l.Quantite);
+    public int NombreArticles => Lignes.Sum(l => l.Quantite);
 }

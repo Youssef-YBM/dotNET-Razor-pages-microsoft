@@ -58,10 +58,36 @@ else
         </div>
         <div class="col-lg-3">
             <div class="resume">
+                <div class="d-flex justify-content-between mb-2">
+                    <span>Sous-total</span>
+                    <span class="prix">@Model.Devise.Formater(Model.Total)</span>
+                </div>
+                @if (Model.Remise > 0)
+                {
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>Promotion @Model.Promotion.Code</span>
+                        <span class="prix">- @Model.Devise.Formater(Model.Remise)</span>
+                    </div>
+                }
                 <div class="d-flex justify-content-between mb-3">
                     <span>Total</span>
-                    <strong class="prix">@Model.Devise.Formater(Model.Total)</strong>
+                    <strong class="prix">@Model.Devise.Formater(Model.TotalAPayer)</strong>
                 </div>
+                <form method="post" asp-page-handler="Promotion" class="mb-3">
+                    <label for="code" class="form-label discret">Code promotion</label>
+                    <div class="d-flex gap-2">
+                        <input id="code" name="code" class="form-control" maxlength="20" value="@Model.Promotion.Code" />
+                        <button class="btn-texte" type="submit">Appliquer</button>
+                    </div>
+                    @if (Model.Promotion.Code != "")
+                    {
+                        <div class="discret mt-1">@Model.Promotion.Libelle</div>
+                    }
+                    else
+                    {
+                        <div class="discret mt-1">@string.Join(" · ", Model.PromotionsDisponibles.Select(p => p.Code))</div>
+                    }
+                </form>
                 <form method="post" asp-page-handler="Commander">
                     <button class="btn btn-primary w-100" type="submit">Commander</button>
                 </form>

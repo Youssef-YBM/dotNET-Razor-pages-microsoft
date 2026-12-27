@@ -1,0 +1,110 @@
+@startuml
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName SansSerif
+skinparam class {
+  BackgroundColor #F6F7F9
+  BorderColor #00468C
+  ArrowColor #00468C
+}
+skinparam packageBorderColor #00468C
+hide empty members
+
+package "Pages (Razor Pages)" {
+  class IndexModel
+  class PanierModel
+  class ConnexionModel
+}
+
+package "Services" {
+  interface ICartService {
+    +Client : string
+    +Promotion : IPromotionStrategy
+    +ObtenirAsync() : Panier
+    +AjouterAsync(produitId)
+    +ModifierQuantiteAsync(ligneId, q)
+    +RetirerAsync(ligneId)
+    +CommanderAsync()
+    +ConnecterAsync(client)
+    +Deconnecter()
+    +AppliquerPromotion(code)
+  }
+  class CartService
+  interface IProduitService {
+    +ObtenirTousAsync()
+    +AjouterAsync(produit)
+    +ViderCacheAsync()
+  }
+  class ProduitService
+  interface INotificationService {
+    +EnvoyerAsync(sujet, message)
+  }
+}
+
+package "Repositories" {
+  interface IProductRepository {
+    +GetAllAsync()
+    +GetByIdAsync(id)
+    +AddAsync(produit)
+    +DecrementStockAsync(id, q) : bool
+  }
+  class ProductRepository
+}
+
+package "Patterns.Promotion (Strategy)" {
+  interface IPromotionStrategy {
+    +Code : string
+    +CalculerRemise(panier) : decimal
+  }
+  class AucunePromotion
+  class PourcentagePromotion
+  class MontantFixePromotion
+  class RemiseQuantitePromotion
+  class PromotionFactory {
+    +Creer(code) : IPromotionStrategy
+  }
+}
+
+package "Models" {
+  class Produit {
+    +Id, Nom, Prix, Stock, Image
+  }
+  class Panier {
+    +Id, SessionId, Client
+    +SousTotal, NombreArticles
+  }
+  class LignePanier {
+    +Id, Quantite
+  }
+}
+
+class AppDbContext
+
+IndexModel ..> ICartService
+IndexModel ..> IProduitService
+PanierModel ..> ICartService
+ConnexionModel ..> ICartService
+
+ICartService <|.. CartService
+IProduitService <|.. ProduitService
+IProductRepository <|.. ProductRepository
+
+CartService ..> IProductRepository
+CartService ..> INotificationService
+CartService ..> IProduitService
+CartService ..> PromotionFactory
+CartService ..> AppDbContext
+ProduitService ..> IProductRepository
+ProductRepository ..> AppDbContext
+
+IPromotionStrategy <|.. AucunePromotion
+IPromotionStrategy <|.. PourcentagePromotion
+IPromotionStrategy <|.. MontantFixePromotion
+IPromotionStrategy <|.. RemiseQuantitePromotion
+PromotionFactory ..> IPromotionStrategy : crée
+
+Panier "1" *-- "0..*" LignePanier
+LignePanier "0..*" --> "1" Produit
+AppDbContext ..> Produit
+AppDbContext ..> Panier
+@enduml

@@ -3,26 +3,33 @@ using System.Text.RegularExpressions;
 using System.Text;
 using Ecommerce.Data;
 using Ecommerce.Models;
+using Ecommerce.Patterns.Promotion;
+using Ecommerce.Repositories;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ecommerce.Services;
 
-public class PanierService : IPanierService
+public class CartService : ICartService
 {
     private const string CleSession = "PanierSessionId";
     private const string CleClient = "Client";
+    private const string ClePromo = "CodePromo";
     private static readonly Regex NomValide = new("^[a-z0-9._-]{2,30}$");
 
     private readonly AppDbContext _context;
     private readonly IHttpContextAccessor _accessor;
+    private readonly IProductRepository _products;
+    private readonly PromotionFactory _promotions;
     private readonly IProduitService _produitService;
     private readonly INotificationService _notificationService;
 
-    public PanierService(AppDbContext context, IHttpContextAccessor accessor,
+    public CartService(AppDbContext context, IHttpContextAccessor accessor, IProductRepository products, PromotionFactory promotions,
                          IProduitService produitService, INotificationService notificationService)
     {
         _context = context;
         _accessor = accessor;
+        _products = products;
+        _promotions = promotions;
         _produitService = produitService;
         _notificationService = notificationService;
     }
@@ -30,6 +37,24 @@ public class PanierService : IPanierService
     private ISession Session => _accessor.HttpContext!.Session;
 
     public string? Client => Session.GetString(CleClient);
+
+    // Promotion choisie par le client (Strategy) : le code est gardé dans la session
+    public IPromotionStrategy Promotion => _promotions.Creer(Session.GetString(ClePromo));
+
+    public IReadOnlyCollection<IPromotionStrategy> PromotionsDisponibles => _promotions.Toutes;
+
+    public string? AppliquerPromotion(string? code)
+    {
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            Session.Remove(ClePromo);
+            return null;
+        }
+        if (!_promotions.Existe(code)) return "Code promotion inconnu.";
+
+        Session.SetString(ClePromo, code.Trim().ToUpperInvariant());
+        return null;
+    }
 
     // Le panier lit toujours SQL Server (pas le cache) : le stock est à jour
     public async Task<Panier> ObtenirAsync()
@@ -44,7 +69,7 @@ public class PanierService : IPanierService
 
     public async Task<string?> AjouterAsync(int produitId)
     {
-        var produit = await _context.Produits.FindAsync(produitId);
+        var produit = await _products.GetByIdAsync(produitId);
         if (produit == null) return "Produit introuvable.";
 
         var panier = await ObtenirAsync();
@@ -175,17 +200,15 @@ public class PanierService : IPanierService
             var erreur = Verifier(ligne.Produit!, quantite);
             if (erreur != null) return erreur;
 
-            // UPDATE ... SET Stock = Stock - quantite WHERE Id = ... AND Stock >= quantite
-            // La condition empêche un stock négatif si deux clients commandent en même temps
-            var modifies = await _context.Produits
-                .Where(p => p.Id == produitId && p.Stock >= quantite)
-                .ExecuteUpdateAsync(s => s.SetProperty(p => p.Stock, p => p.Stock - quantite));
-
-            if (modifies == 0)   // sortie sans Commit : tout est annulé
+            // Le repository exécute UPDATE ... WHERE Stock >= quantite (pas de stock négatif)
+            // Il utilise le même DbContext : l'opération fait partie de la transaction ci-dessus
+            if (!await _products.DecrementStockAsync(produitId, quantite))   // sortie sans Commit : tout est annulé
                 return $"Stock insuffisant pour « {ligne.Produit!.Nom} ».";
         }
 
-        var message = ConstruireMessage(panier);   // avant la suppression des lignes
+        var remise = Promotion.CalculerRemise(panier);
+        var message = ConstruireMessage(panier, remise);   // avant la suppression des lignes
+        Session.Remove(ClePromo);                          // la promotion ne sert qu'une fois
 
         _context.LignesPanier.RemoveRange(panier.Lignes);
         try
@@ -207,10 +230,10 @@ public class PanierService : IPanierService
 
     // Texte de la notification : articles, total en MAD et produits dont le stock devient bas.
     // Sans accents : un SMS accentué est découpé en messages de 70 caractères au lieu de 160.
-    private static string ConstruireMessage(Panier panier)
+    private static string ConstruireMessage(Panier panier, decimal remise)
     {
         var articles = string.Join(", ", panier.Lignes.Select(l => $"{l.Produit!.Nom} x{l.Quantite}"));
-        var total = panier.Lignes.Sum(l => l.Produit!.Prix * l.Quantite);
+        var total = panier.SousTotal - remise;
 
         var texte = new StringBuilder($"Nouvelle commande : {articles}. Total : {total.ToString("F2", CultureInfo.InvariantCulture)} DH.");
 

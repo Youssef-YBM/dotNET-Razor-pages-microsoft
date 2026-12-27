@@ -6,19 +6,19 @@ namespace Ecommerce.Pages;
 
 public class ConnexionModel : PageModel
 {
-    private readonly IPanierService _panierService;
+    private readonly ICartService _cartService;
 
-    public ConnexionModel(IPanierService panierService) => _panierService = panierService;
+    public ConnexionModel(ICartService cartService) => _cartService = cartService;
 
     [BindProperty] public string Nom { get; set; } = string.Empty;
 
     [TempData] public string? Message { get; set; }
 
-    public string? Client => _panierService.Client;
+    public string? Client => _cartService.Client;
 
     public async Task<IActionResult> OnPostAsync()
     {
-        var erreur = await _panierService.ConnecterAsync(Nom);
+        var erreur = await _cartService.ConnecterAsync(Nom);
         if (erreur != null)
         {
             Message = erreur;
@@ -29,7 +29,7 @@ public class ConnexionModel : PageModel
 
     public IActionResult OnPostDeconnexion()
     {
-        _panierService.Deconnecter();
+        _cartService.Deconnecter();
         Message = "Vous êtes déconnecté. Votre panier est conservé.";
         return RedirectToPage();
     }

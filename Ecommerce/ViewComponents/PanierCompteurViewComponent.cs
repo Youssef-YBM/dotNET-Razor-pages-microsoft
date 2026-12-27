@@ -6,13 +6,13 @@ namespace Ecommerce.ViewComponents;
 // Nombre d'articles du panier, affiché dans l'en-tête de toutes les pages
 public class PanierCompteurViewComponent : ViewComponent
 {
-    private readonly IPanierService _panierService;
+    private readonly ICartService _cartService;
 
-    public PanierCompteurViewComponent(IPanierService panierService) => _panierService = panierService;
+    public PanierCompteurViewComponent(ICartService cartService) => _cartService = cartService;
 
     public async Task<IViewComponentResult> InvokeAsync()
     {
-        var panier = await _panierService.ObtenirAsync();
+        var panier = await _cartService.ObtenirAsync();
         return View(panier.Lignes.Sum(l => l.Quantite));
     }
 }

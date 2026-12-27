@@ -1,0 +1,32 @@
+@startuml
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam sequence {
+  ParticipantBorderColor #00468C
+  ParticipantBackgroundColor #F6F7F9
+  ArrowColor #00468C
+  LifeLineBorderColor #00468C
+}
+autonumber
+actor Client
+participant "IndexModel" as Page
+participant "CartService" as Cart
+participant "ProductRepository" as Repo
+database "SQL Server" as DB
+
+Client -> Page : POST /?handler=Ajouter&id=1
+Page -> Cart : AjouterAsync(1)
+Cart -> Repo : GetByIdAsync(1)
+Repo -> DB : SELECT produit
+DB --> Repo : produit
+Repo --> Cart : produit
+Cart -> Cart : ObtenirAsync() (panier de la session)
+Cart -> Cart : Verifier(quantité entre 1 et 30, stock suffisant)
+alt règle non respectée
+  Cart --> Page : message d'erreur
+else
+  Cart -> DB : INSERT / UPDATE LignesPanier
+  Cart --> Page : null (succès)
+end
+Page --> Client : redirection + message
+@enduml

@@ -1,0 +1,34 @@
+@startuml
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam sequence {
+  ParticipantBorderColor #00468C
+  ParticipantBackgroundColor #F6F7F9
+  ArrowColor #00468C
+  LifeLineBorderColor #00468C
+}
+autonumber
+actor Client
+participant "PanierModel" as Page
+participant "CartService" as Cart
+database "SQL Server" as DB
+
+== Modifier la quantité ==
+Client -> Page : POST ?handler=Modifier&id=12 (quantite=3)
+Page -> Cart : ModifierQuantiteAsync(12, 3)
+Cart -> Cart : ligne cherchée dans le panier du visiteur seulement
+alt ligne absente
+  Cart --> Page : "Article introuvable."
+else quantité hors 1..30 ou > stock
+  Cart --> Page : message d'erreur
+else
+  Cart -> DB : UPDATE LignesPanier SET Quantite = 3
+  Cart --> Page : null
+end
+
+== Retirer une ligne ==
+Client -> Page : POST ?handler=Retirer&id=12
+Page -> Cart : RetirerAsync(12)
+Cart -> DB : DELETE LignesPanier WHERE Id = 12
+Page --> Client : redirection + message
+@enduml

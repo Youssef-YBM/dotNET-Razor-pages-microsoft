@@ -9,13 +9,13 @@ namespace Ecommerce.Pages;
 public class IndexModel : PageModel
 {
     private readonly IProduitService _produitService;
-    private readonly IPanierService _panierService;
+    private readonly ICartService _cartService;
     private readonly DeviseFactory _deviseFactory;
 
-    public IndexModel(IProduitService produitService, IPanierService panierService, DeviseFactory deviseFactory)
+    public IndexModel(IProduitService produitService, ICartService cartService, DeviseFactory deviseFactory)
     {
         _produitService = produitService;
-        _panierService = panierService;
+        _cartService = cartService;
         _deviseFactory = deviseFactory;
     }
 
@@ -67,7 +67,7 @@ public class IndexModel : PageModel
 
     public async Task<IActionResult> OnPostAjouterAsync(int id)
     {
-        Message = await _panierService.AjouterAsync(id) ?? "Produit ajouté au panier.";
+        Message = await _cartService.AjouterAsync(id) ?? "Produit ajouté au panier.";
         return RedirectToPage(new { MotCle, PrixMax, EnStock, Tri });
     }
 }

@@ -1,3 +1,4 @@
 using BenchmarkDotNet.Running;
 
-BenchmarkRunner.Run<CatalogueBenchmark>();
+// Lancement : dotnet run -c Release -- --filter "*Catalogue*"   ou   --filter "*Panier*"
+BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args);

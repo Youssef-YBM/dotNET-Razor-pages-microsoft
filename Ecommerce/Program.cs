@@ -1,6 +1,8 @@
 using System.Globalization;
 using Ecommerce.Data;
 using Ecommerce.Patterns.Devise;
+using Ecommerce.Patterns.Promotion;
+using Ecommerce.Repositories;
 using Ecommerce.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -42,8 +44,9 @@ builder.Services.AddSession(options =>
 // Injection de dépendances : interface -> classe concrète
 // Scoped = une instance par requête ; Singleton = une seule pour toute l'application
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IProductRepository, ProductRepository>();
 builder.Services.AddScoped<IProduitService, ProduitService>();
-builder.Services.AddScoped<IPanierService, PanierService>();
+builder.Services.AddScoped<ICartService, CartService>();
 
 // Notifications : "Console" par défaut (simulation), "Twilio" (SMS) ou "Gmail" (e-mail)
 builder.Services.Configure<NotificationOptions>(builder.Configuration.GetSection(NotificationOptions.Section));
@@ -61,6 +64,7 @@ switch (builder.Configuration[$"{NotificationOptions.Section}:Fournisseur"])
 }
 
 builder.Services.AddSingleton<DeviseFactory>();
+builder.Services.AddSingleton<PromotionFactory>();
 
 var app = builder.Build();
 

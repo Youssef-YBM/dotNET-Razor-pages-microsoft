@@ -1,0 +1,39 @@
+@startuml
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam sequence {
+  ParticipantBorderColor #00468C
+  ParticipantBackgroundColor #F6F7F9
+  ArrowColor #00468C
+  LifeLineBorderColor #00468C
+}
+autonumber
+actor Client
+participant "PanierModel" as Page
+participant "CartService" as Cart
+participant "IPromotionStrategy" as Promo
+participant "ProductRepository" as Repo
+database "SQL Server" as DB
+participant "ProduitService" as Catalogue
+participant "INotificationService" as Notif
+
+Client -> Page : POST ?handler=Commander
+Page -> Cart : CommanderAsync()
+Cart -> DB : BEGIN TRANSACTION
+loop pour chaque ligne du panier
+  Cart -> Repo : DecrementStockAsync(produitId, quantité)
+  Repo -> DB : UPDATE Stock = Stock - q WHERE Stock >= q
+  alt stock insuffisant (0 ligne modifiée)
+    Cart --> Page : message d'erreur (annulation de la transaction)
+  end
+end
+Cart -> Promo : CalculerRemise(panier)
+Promo --> Cart : remise (MAD)
+Cart -> DB : DELETE des lignes du panier
+Cart -> DB : COMMIT
+Cart -> Catalogue : ViderCacheAsync() (stock modifié)
+Cart -> Notif : EnvoyerAsync("Nouvelle commande", message)
+note right : un échec d'envoi n'annule jamais la commande
+Cart --> Page : null
+Page --> Client : "Commande validée"
+@enduml
