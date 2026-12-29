@@ -10,6 +10,7 @@ public class PanierCompteurViewComponent : ViewComponent
 
     public PanierCompteurViewComponent(ICartService cartService) => _cartService = cartService;
 
+    // Calcule le total des quantités ; la vue Default.cshtml l'affiche dans l'en-tête
     public async Task<IViewComponentResult> InvokeAsync()
     {
         var panier = await _cartService.ObtenirAsync();

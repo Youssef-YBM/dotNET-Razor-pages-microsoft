@@ -3,6 +3,8 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Ecommerce.Models;
 
+// Un produit du catalogue (table Produits).
+// Les attributs [Required], [Range]... valident les données : formulaire ET base de données.
 public class Produit
 {
     public int Id { get; set; }
@@ -22,6 +24,7 @@ public class Produit
     public decimal Prix { get; set; }
 
     [Range(0, 100000, ErrorMessage = "Le stock doit être compris entre 0 et 100 000.")]
+    // Quantité disponible : elle diminue à chaque commande validée
     public int Stock { get; set; }
 
     // Nom du fichier dans wwwroot/images

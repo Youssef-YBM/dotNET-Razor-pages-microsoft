@@ -1,0 +1,323 @@
+@startuml
+' Diagramme de classes complet et détaillé du projet Ecommerce
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName SansSerif
+skinparam dpi 130
+skinparam nodesep 25
+skinparam ranksep 45
+skinparam class {
+  BackgroundColor #F6F7F9
+  BorderColor #00468C
+  ArrowColor #00468C
+}
+skinparam packageBorderColor #00468C
+skinparam packageFontStyle bold
+hide empty members
+title Ecommerce - Diagramme de classes complet
+
+' ===================== PAGES =====================
+package "Pages (Razor Pages)" {
+  class IndexModel <<PageModel>> {
+    -_produitService : IProduitService
+    -_cartService : ICartService
+    -_deviseFactory : DeviseFactory
+    +MotCle : string?
+    +PrixMax : decimal?
+    +EnStock : bool
+    +Tri : string?
+    +Message : string?
+    +Pays : string
+    +Devise : IDeviseStrategy
+    +Produits : List<Produit>
+    +OnGetAsync(pays) : Task
+    +OnPostAjouterAsync(id) : Task<IActionResult>
+  }
+  class PanierModel <<PageModel>> {
+    -_cartService : ICartService
+    -_deviseFactory : DeviseFactory
+    +Message : string?
+    +Panier : Panier
+    +Devise : IDeviseStrategy
+    +Promotion : IPromotionStrategy
+    +Total : decimal
+    +Remise : decimal
+    +TotalAPayer : decimal
+    +OnGetAsync() : Task
+    +OnPostModifierAsync(id, quantite) : Task<IActionResult>
+    +OnPostRetirerAsync(id) : Task<IActionResult>
+    +OnPostPromotion(code) : IActionResult
+    +OnPostCommanderAsync() : Task<IActionResult>
+  }
+  class ConnexionModel <<PageModel>> {
+    -_cartService : ICartService
+    +Nom : string
+    +Message : string?
+    +Client : string?
+    +OnPostAsync() : Task<IActionResult>
+    +OnPostDeconnexion() : IActionResult
+  }
+  class CreateProduitModel <<PageModel>> {
+    -_produitService : IProduitService
+    +Produit : Produit
+    +Message : string?
+    +OnGet()
+    +OnPostAsync() : Task<IActionResult>
+  }
+  class PanierCompteurViewComponent <<ViewComponent>> {
+    -_cartService : ICartService
+    +InvokeAsync() : Task<IViewComponentResult>
+  }
+}
+
+' ===================== SERVICES =====================
+package "Services" {
+  interface ICartService {
+    +Client : string?
+    +Promotion : IPromotionStrategy
+    +PromotionsDisponibles : IReadOnlyCollection<IPromotionStrategy>
+    +ObtenirAsync() : Task<Panier>
+    +AjouterAsync(produitId) : Task<string?>
+    +ModifierQuantiteAsync(ligneId, quantite) : Task<string?>
+    +RetirerAsync(ligneId) : Task
+    +CommanderAsync() : Task<string?>
+    +ConnecterAsync(client) : Task<string?>
+    +Deconnecter()
+    +AppliquerPromotion(code) : string?
+  }
+  class CartService {
+    -CleSession : string {static}
+    -CleClient : string {static}
+    -ClePromo : string {static}
+    -NomValide : Regex {static}
+    -_context : AppDbContext
+    -_accessor : IHttpContextAccessor
+    -_products : IProductRepository
+    -_promotions : PromotionFactory
+    -_produitService : IProduitService
+    -_notificationService : INotificationService
+    -Session : ISession
+    +Client : string?
+    +Promotion : IPromotionStrategy
+    +ObtenirAsync() : Task<Panier>
+    +AjouterAsync(produitId) : Task<string?>
+    +ModifierQuantiteAsync(ligneId, quantite) : Task<string?>
+    +RetirerAsync(ligneId) : Task
+    +CommanderAsync() : Task<string?>
+    +ConnecterAsync(client) : Task<string?>
+    +Deconnecter()
+    +AppliquerPromotion(code) : string?
+    -Fusionner(visiteur, panierClient)
+    -Verifier(produit, quantite) : string? {static}
+    -ConstruireMessage(panier, remise) : string {static}
+    -SansAccents(texte, longueurMax) : string {static}
+  }
+  interface IProduitService {
+    +ObtenirTousAsync() : Task<List<Produit>>
+    +AjouterAsync(produit) : Task
+    +ViderCacheAsync() : Task
+  }
+  class ProduitService {
+    +CleCache : string = "produits" {static}
+    -_repository : IProductRepository
+    -_cache : IDistributedCache
+    -_logger : ILogger
+    +ObtenirTousAsync() : Task<List<Produit>>
+    +AjouterAsync(produit) : Task
+    +ViderCacheAsync() : Task
+  }
+  interface INotificationService {
+    +EnvoyerAsync(sujet, message) : Task<bool>
+  }
+  class NotificationConsoleService {
+    -_logger : ILogger
+    +EnvoyerAsync(sujet, message) : Task<bool>
+  }
+  class TwilioSmsService {
+    -_http : HttpClient
+    -_options : NotificationOptions
+    -_logger : ILogger
+    +EnvoyerAsync(sujet, message) : Task<bool>
+  }
+  class GmailSmtpService {
+    -_options : NotificationOptions
+    -_logger : ILogger
+    +EnvoyerAsync(sujet, message) : Task<bool>
+  }
+  class NotificationOptions {
+    +Section : string = "Notification" {static}
+    +Fournisseur : string
+    +NumeroAdmin : string
+    +TwilioAccountSid : string
+    +TwilioAuthToken : string
+    +TwilioFrom : string
+    +TwilioUrlBase : string
+    +GmailUtilisateur : string
+    +GmailMotDePasseApplication : string
+    +EmailAdmin : string
+    +GmailHote : string
+    +GmailPort : int
+    +GmailSsl : bool
+    +NumeroValide(numero) : bool {static}
+    +EmailValide(adresse) : bool {static}
+  }
+}
+
+' ===================== REPOSITORY =====================
+package "Repositories (pattern Repository)" {
+  interface IProductRepository {
+    +GetAllAsync() : Task<List<Produit>>
+    +GetByIdAsync(id) : Task<Produit?>
+    +AddAsync(produit) : Task
+    +DecrementStockAsync(id, quantite) : Task<bool>
+  }
+  class ProductRepository {
+    -_context : AppDbContext
+    +GetAllAsync() : Task<List<Produit>>
+    +GetByIdAsync(id) : Task<Produit?>
+    +AddAsync(produit) : Task
+    +DecrementStockAsync(id, quantite) : Task<bool>
+  }
+}
+
+' ===================== PATTERNS =====================
+package "Patterns.Promotion (pattern Strategy)" {
+  interface IPromotionStrategy {
+    +Code : string
+    +Libelle : string
+    +CalculerRemise(panier) : decimal
+  }
+  class AucunePromotion {
+    +Code = ""
+    +CalculerRemise(panier) : decimal
+  }
+  class PourcentagePromotion {
+    -_pourcentage : decimal
+    +CalculerRemise(panier) : decimal
+  }
+  class MontantFixePromotion {
+    -_montant : decimal
+    -_minimum : decimal
+    +CalculerRemise(panier) : decimal
+  }
+  class RemiseQuantitePromotion {
+    -_minimumArticles : int
+    -_pourcentage : decimal
+    +CalculerRemise(panier) : decimal
+  }
+  class PromotionFactory <<Factory>> {
+    -_promotions : IReadOnlyDictionary
+    +Toutes : IReadOnlyCollection<IPromotionStrategy>
+    +Creer(code) : IPromotionStrategy
+    +Existe(code) : bool
+  }
+}
+
+package "Patterns.Devise (pattern Strategy)" {
+  interface IDeviseStrategy {
+    +Code : string
+    +TauxEnMad : decimal
+    +Convertir(montantMad) : decimal
+    +VersMad(montant) : decimal
+    +Formater(montant) : string
+  }
+  class MadStrategy {
+    +TauxEnMad = 1
+  }
+  class EurStrategy {
+    +TauxEnMad = 10.80
+  }
+  class UsdStrategy {
+    +TauxEnMad = 10.00
+  }
+  class DeviseFactory <<Factory>> {
+    +Pays : IReadOnlyDictionary {static}
+    +Creer(pays) : IDeviseStrategy
+  }
+}
+
+' ===================== DONNEES =====================
+package "Data" {
+  class AppDbContext <<DbContext>> {
+    +Produits : DbSet<Produit>
+    +Paniers : DbSet<Panier>
+    +LignesPanier : DbSet<LignePanier>
+    #OnModelCreating(modelBuilder)
+    +SaveChangesAsync(...) : Task<int>
+    -Valider()
+  }
+}
+
+package "Models" {
+  class Produit {
+    +Id : int
+    +Nom : string
+    +Description : string
+    +Prix : decimal
+    +Stock : int
+    +Image : string
+  }
+  class Panier {
+    +Id : int
+    +SessionId : string
+    +Client : string?
+    +Lignes : List<LignePanier>
+    +SousTotal : decimal
+    +NombreArticles : int
+  }
+  class LignePanier {
+    +QuantiteMax : int = 30 {static}
+    +Id : int
+    +PanierId : int
+    +ProduitId : int
+    +Quantite : int
+    +Validate(contexte) : IEnumerable<ValidationResult>
+  }
+  interface IValidatableObject <<System>>
+}
+
+' ===================== RELATIONS =====================
+IndexModel ..> ICartService
+IndexModel ..> IProduitService
+IndexModel ..> DeviseFactory
+PanierModel ..> ICartService
+PanierModel ..> DeviseFactory
+ConnexionModel ..> ICartService
+CreateProduitModel ..> IProduitService
+PanierCompteurViewComponent ..> ICartService
+
+ICartService <|.. CartService
+IProduitService <|.. ProduitService
+INotificationService <|.. NotificationConsoleService
+INotificationService <|.. TwilioSmsService
+INotificationService <|.. GmailSmtpService
+IProductRepository <|.. ProductRepository
+
+CartService ..> IProductRepository
+CartService ..> IProduitService
+CartService ..> INotificationService
+CartService ..> PromotionFactory
+CartService ..> AppDbContext
+CartService ..> IPromotionStrategy
+ProduitService ..> IProductRepository
+ProductRepository ..> AppDbContext
+TwilioSmsService ..> NotificationOptions
+GmailSmtpService ..> NotificationOptions
+
+IPromotionStrategy <|.. AucunePromotion
+IPromotionStrategy <|.. PourcentagePromotion
+IPromotionStrategy <|.. MontantFixePromotion
+IPromotionStrategy <|.. RemiseQuantitePromotion
+PromotionFactory ..> IPromotionStrategy : crée
+IDeviseStrategy <|.. MadStrategy
+IDeviseStrategy <|.. EurStrategy
+IDeviseStrategy <|.. UsdStrategy
+DeviseFactory ..> IDeviseStrategy : crée
+
+Panier "1" *-- "0..*" LignePanier : Lignes
+LignePanier "0..*" --> "1" Produit
+LignePanier ..|> IValidatableObject
+AppDbContext ..> Produit
+AppDbContext ..> Panier
+AppDbContext ..> LignePanier
+@enduml

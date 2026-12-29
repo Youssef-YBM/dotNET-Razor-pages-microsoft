@@ -5,12 +5,14 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace Ecommerce.Pages;
 
+// Formulaire de création d'un produit
 public class CreateProduitModel : PageModel
 {
     private readonly IProduitService _produitService;
 
     public CreateProduitModel(IProduitService produitService) => _produitService = produitService;
 
+    // Les champs du formulaire remplissent cet objet ; les attributs du modèle valident la saisie
     [BindProperty]
     public Produit Produit { get; set; } = new();
 
@@ -18,6 +20,7 @@ public class CreateProduitModel : PageModel
 
     public void OnGet() { }
 
+    // Validation, enregistrement (le cache est vidé par le service), puis retour au catalogue
     public async Task<IActionResult> OnPostAsync()
     {
         if (!ModelState.IsValid) return Page();

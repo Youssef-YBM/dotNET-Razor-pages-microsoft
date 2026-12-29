@@ -2,8 +2,11 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Ecommerce.Models;
 
+// Un panier = les articles qu'un visiteur prépare avant de commander.
+// Il est enregistré en base (table Paniers) : c'est ce qui le rend persistant.
 public class Panier
 {
+    // Clé primaire (générée par SQL Server)
     public int Id { get; set; }
 
     // Identifie le visiteur (valeur gardée dans sa session)

@@ -18,6 +18,8 @@ public class GmailSmtpService : INotificationService
         _logger = logger;
     }
 
+    // Étapes : 1) configuration complète ? 2) connexion SMTP sécurisée 3) envoi limité à 8 s.
+    // Toute erreur est attrapée : la commande ne dépend jamais de la notification.
     public async Task<bool> EnvoyerAsync(string sujet, string message)
     {
         var o = _options;

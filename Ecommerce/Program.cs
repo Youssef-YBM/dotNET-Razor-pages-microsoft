@@ -12,6 +12,7 @@ CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Active les Razor Pages (le dossier Pages)
 builder.Services.AddRazorPages();
 
 // Connexion à SQL Server
@@ -68,17 +69,23 @@ builder.Services.AddSingleton<PromotionFactory>();
 
 var app = builder.Build();
 
+// Pipeline HTTP : chaque requête traverse ces étapes dans l'ordre ci-dessous.
+// En production : page d'erreur générique et HSTS (HTTPS obligatoire).
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error");
     app.UseHsts();
 }
 
+// Redirige http:// vers https://
 app.UseHttpsRedirection();
+// Associe l'adresse demandée à une page
 app.UseRouting();
+// Lit le cookie de session : doit venir AVANT les pages qui utilisent la session
 app.UseSession();
 app.UseAuthorization();
 app.MapStaticAssets();
+// Déclare les pages comme destinations des requêtes
 app.MapRazorPages().WithStaticAssets();
 
 app.Run();

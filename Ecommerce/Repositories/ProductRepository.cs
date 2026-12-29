@@ -4,14 +4,18 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Ecommerce.Repositories;
 
+// Implémentation du repository avec Entity Framework Core.
+// C'est la seule classe qui écrit des requêtes sur la table Produits.
 public class ProductRepository : IProductRepository
 {
     private readonly AppDbContext _context;
 
     public ProductRepository(AppDbContext context) => _context = context;
 
+    // AsNoTracking : lecture seule, plus rapide (EF ne suit pas les objets pour les modifier)
     public Task<List<Produit>> GetAllAsync() => _context.Produits.AsNoTracking().ToListAsync();
 
+    // FindAsync cherche par clé primaire (et dans le cache d'EF avant d'interroger la base)
     public async Task<Produit?> GetByIdAsync(int id) => await _context.Produits.FindAsync(id);
 
     public async Task AddAsync(Produit produit)

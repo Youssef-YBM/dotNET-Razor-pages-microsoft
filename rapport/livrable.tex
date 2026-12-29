@@ -12,6 +12,7 @@
 \usepackage{tabularx}
 \usepackage{titlesec}
 \usepackage{float}
+\usepackage{pdflscape}
 
 \frenchsetup{AutoSpacePunctuation=false}
 \definecolor{bleu}{RGB}{0,70,140}
@@ -227,6 +228,16 @@ Lecture du catalogue (4 produits) depuis l'application .NET sur l'hôte & enviro
 \end{figure}
 
 \detail{Lecture :} les pages dépendent d'\emph{interfaces} (\texttt{ICartService}, \texttt{IProduitService}), jamais des classes concrètes. \texttt{CartService} utilise le repository, la factory de promotions et le service de notification. Un panier contient plusieurs lignes (composition) ; chaque ligne désigne un produit.
+
+\subsection{Diagramme de classes complet}
+Tous les attributs et toutes les méthodes (page en paysage ; le fichier \texttt{img/classes\_complet.png} est en haute résolution pour zoomer).
+\begin{landscape}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.88\textheight,keepaspectratio]{img/classes_complet.png}
+\caption{Diagramme de classes complet du projet \texttt{Ecommerce}.}
+\end{figure}
+\end{landscape}
 
 \subsection{Diagrammes de séquence}
 

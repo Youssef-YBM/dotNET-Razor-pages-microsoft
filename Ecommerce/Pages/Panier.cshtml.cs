@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace Ecommerce.Pages;
 
+// Page Panier : affiche les lignes, le total et la promotion ; gère modifier, retirer, promotion et commander.
 public class PanierModel : PageModel
 {
     private readonly ICartService _cartService;
@@ -32,6 +33,7 @@ public class PanierModel : PageModel
     public decimal TotalAPayer => Total - Remise;
     public IReadOnlyCollection<IPromotionStrategy> PromotionsDisponibles => _cartService.PromotionsDisponibles;
 
+    // Charge la devise du visiteur, son panier et sa promotion
     public async Task OnGetAsync()
     {
         Devise = _deviseFactory.Creer(HttpContext.Session.GetString("Pays"));
@@ -39,24 +41,28 @@ public class PanierModel : PageModel
         Promotion = _cartService.Promotion;
     }
 
+    // Formulaire « Modifier » : handler Modifier, paramètres id (ligne) et quantite (champ du formulaire)
     public async Task<IActionResult> OnPostModifierAsync(int id, int quantite)
     {
         Message = await _cartService.ModifierQuantiteAsync(id, quantite) ?? "Quantité mise à jour.";
         return RedirectToPage();
     }
 
+    // Formulaire « Code promotion »
     public IActionResult OnPostPromotion(string? code)
     {
         Message = _cartService.AppliquerPromotion(code) ?? (string.IsNullOrWhiteSpace(code) ? "Promotion retirée." : "Promotion appliquée.");
         return RedirectToPage();
     }
 
+    // Bouton « Commander » : diminue le stock, vide le panier, notifie le propriétaire
     public async Task<IActionResult> OnPostCommanderAsync()
     {
         Message = await _cartService.CommanderAsync() ?? "Commande validée : le stock a été mis à jour.";
         return RedirectToPage();
     }
 
+    // Lien « Retirer » d'une ligne
     public async Task<IActionResult> OnPostRetirerAsync(int id)
     {
         await _cartService.RetirerAsync(id);

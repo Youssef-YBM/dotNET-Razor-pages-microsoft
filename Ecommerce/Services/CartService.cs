@@ -9,13 +9,18 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Ecommerce.Services;
 
+// Toute la logique du panier : ajout, modification, suppression, connexion, promotion et commande.
+// Les pages ne contiennent aucune règle : elles appellent seulement ces méthodes.
 public class CartService : ICartService
 {
+    // Clés des valeurs gardées dans la session du visiteur
     private const string CleSession = "PanierSessionId";
     private const string CleClient = "Client";
     private const string ClePromo = "CodePromo";
+    // Nom d'utilisateur accepté : 2 à 30 caractères (lettres minuscules, chiffres, . _ -)
     private static readonly Regex NomValide = new("^[a-z0-9._-]{2,30}$");
 
+    // Dépendances reçues par le constructeur (injection de dépendances)
     private readonly AppDbContext _context;
     private readonly IHttpContextAccessor _accessor;
     private readonly IProductRepository _products;
@@ -34,8 +39,10 @@ public class CartService : ICartService
         _notificationService = notificationService;
     }
 
+    // Session du visiteur courant (les données sont conservées côté serveur, dans Redis)
     private ISession Session => _accessor.HttpContext!.Session;
 
+    // Nom du client connecté, ou null pour un visiteur anonyme
     public string? Client => Session.GetString(CleClient);
 
     // Promotion choisie par le client (Strategy) : le code est gardé dans la session
@@ -43,6 +50,8 @@ public class CartService : ICartService
 
     public IReadOnlyCollection<IPromotionStrategy> PromotionsDisponibles => _promotions.Toutes;
 
+    // Code vide : on retire la promotion. Code inconnu : message d'erreur.
+    // Sinon on mémorise le code dans la session (la stratégie est recréée à chaque lecture).
     public string? AppliquerPromotion(string? code)
     {
         if (string.IsNullOrWhiteSpace(code))
@@ -57,6 +66,8 @@ public class CartService : ICartService
     }
 
     // Le panier lit toujours SQL Server (pas le cache) : le stock est à jour
+    // Retrouve le panier du visiteur grâce à l'identifiant gardé dans la session.
+    // Aucun panier ? On retourne un panier vide, non enregistré (Id = 0).
     public async Task<Panier> ObtenirAsync()
     {
         var sessionId = Session.GetString(CleSession);
@@ -67,18 +78,23 @@ public class CartService : ICartService
         return panier ?? new Panier();
     }
 
+    // Ajoute 1 exemplaire du produit (ou augmente la ligne existante).
+    // Retourne un message d'erreur, ou null si tout s'est bien passé.
     public async Task<string?> AjouterAsync(int produitId)
     {
         var produit = await _products.GetByIdAsync(produitId);
         if (produit == null) return "Produit introuvable.";
 
+        // Quantité souhaitée = quantité déjà au panier + 1
         var panier = await ObtenirAsync();
         var ligne = panier.Lignes.FirstOrDefault(l => l.ProduitId == produitId);
         var quantite = (ligne?.Quantite ?? 0) + 1;
 
+        // Règles : quantité entre 1 et 30 et stock suffisant
         var erreur = Verifier(produit, quantite);
         if (erreur != null) return erreur;
 
+        // Premier ajout : on crée le panier et on mémorise son identifiant dans la session
         if (panier.Id == 0)
         {
             panier.SessionId = Guid.NewGuid().ToString();
@@ -87,6 +103,7 @@ public class CartService : ICartService
             _context.Paniers.Add(panier);
         }
 
+        // Nouvelle ligne si le produit n'est pas encore au panier, sinon on change la quantité
         if (ligne == null)
         {
             panier.Lignes.Add(new LignePanier { ProduitId = produitId, Produit = produit, Quantite = quantite });
@@ -96,10 +113,12 @@ public class CartService : ICartService
             ligne.Quantite = quantite;
         }
 
+        // INSERT ou UPDATE en base (les données sont validées avant l'enregistrement)
         await _context.SaveChangesAsync();
         return null;
     }
 
+    // Remplace la quantité d'une ligne du panier
     public async Task<string?> ModifierQuantiteAsync(int ligneId, int quantite)
     {
         // La recherche se fait dans le panier du visiteur uniquement
@@ -114,6 +133,7 @@ public class CartService : ICartService
         return null;
     }
 
+    // Supprime une ligne du panier (DELETE)
     public async Task RetirerAsync(int ligneId)
     {
         var ligne = (await ObtenirAsync()).Lignes.FirstOrDefault(l => l.Id == ligneId);
@@ -124,6 +144,8 @@ public class CartService : ICartService
     }
 
     // Connexion simplifiée (sans mot de passe) : le nom du client identifie son panier
+    // Étapes : 1) nom valide ? 2) panier du visiteur 3) panier déjà enregistré pour ce client ?
+    //   non -> le panier du visiteur devient celui du client ; oui -> fusion des deux paniers
     public async Task<string?> ConnecterAsync(string client)
     {
         client = (client ?? "").Trim().ToLowerInvariant();
@@ -191,6 +213,7 @@ public class CartService : ICartService
         var panier = await ObtenirAsync();
         if (panier.Lignes.Count == 0) return "Votre panier est vide.";
 
+        // Transaction : tout est enregistré ou rien (stock et panier restent cohérents)
         await using var transaction = await _context.Database.BeginTransactionAsync();
 
         foreach (var ligne in panier.Lignes)
@@ -210,15 +233,18 @@ public class CartService : ICartService
         var message = ConstruireMessage(panier, remise);   // avant la suppression des lignes
         Session.Remove(ClePromo);                          // la promotion ne sert qu'une fois
 
+        // Le panier est vidé : la commande est passée
         _context.LignesPanier.RemoveRange(panier.Lignes);
         try
         {
             await _context.SaveChangesAsync();
         }
+        // Le panier a déjà été modifié ou commandé entre-temps (double clic, deux onglets)
         catch (DbUpdateConcurrencyException)
         {
             return "Ce panier vient d'être modifié ou déjà commandé.";
         }
+        // Validation définitive : stock diminué ET panier vidé
         await transaction.CommitAsync();
 
         await _produitService.ViderCacheAsync();   // le stock a changé
@@ -258,6 +284,7 @@ public class CartService : ICartService
         return resultat.Length <= longueurMax ? resultat : resultat[..(longueurMax - 3)] + "...";
     }
 
+    // Règles d'une ligne de panier. Retourne un message d'erreur, ou null si tout est correct.
     private static string? Verifier(Produit produit, int quantite)
     {
         if (quantite < 1 || quantite > LignePanier.QuantiteMax)

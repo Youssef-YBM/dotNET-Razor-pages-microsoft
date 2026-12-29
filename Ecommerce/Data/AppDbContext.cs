@@ -4,10 +4,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Ecommerce.Data;
 
+// Le DbContext est le pont entre les classes C# et la base SQL Server (Entity Framework Core).
+// Il est créé une fois par requête HTTP (Scoped) et partagé par le repository et CartService :
+// cela permet à une transaction de couvrir plusieurs opérations.
 public class AppDbContext : DbContext
 {
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
+    // Un DbSet = une table que l'on peut interroger avec LINQ
     public DbSet<Produit> Produits => Set<Produit>();
     public DbSet<Panier> Paniers => Set<Panier>();
     public DbSet<LignePanier> LignesPanier => Set<LignePanier>();
@@ -68,6 +72,8 @@ public class AppDbContext : DbContext
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
+    // Vérifie les attributs de validation (Required, Range, IValidatableObject)
+    // de toutes les entités ajoutées ou modifiées. Lève une exception si l'une est invalide.
     private void Valider()
     {
         var entrees = ChangeTracker.Entries()
