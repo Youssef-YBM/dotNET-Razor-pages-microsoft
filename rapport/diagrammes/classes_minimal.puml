@@ -1,0 +1,73 @@
+@startuml
+' Schéma de classes minimal : noms et relations principales seulement
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 18
+skinparam dpi 110
+skinparam nodesep 40
+skinparam ranksep 60
+skinparam class {
+  BackgroundColor #F6F7F9
+  BorderColor #00468C
+  ArrowColor #00468C
+  FontSize 18
+}
+skinparam packageBorderColor #00468C
+skinparam packageFontSize 18
+hide members
+hide circle
+
+package "Pages" {
+  class IndexModel
+  class PanierModel
+  class ConnexionModel
+}
+
+package "Services" {
+  interface ICartService
+  class CartService
+  interface IProduitService
+  class ProduitService
+  interface INotificationService
+}
+
+package "Repository" {
+  interface IProductRepository
+  class ProductRepository
+}
+
+package "Strategy : promotions" {
+  interface IPromotionStrategy
+  class PromotionFactory
+  class "PROMO10 / BIENVENUE / LOT3" as Promos
+}
+
+package "Données" {
+  class AppDbContext
+  class Panier
+  class LignePanier
+  class Produit
+}
+
+IndexModel ..> ICartService
+PanierModel ..> ICartService
+ConnexionModel ..> ICartService
+
+ICartService <|.. CartService
+IProduitService <|.. ProduitService
+IProductRepository <|.. ProductRepository
+
+CartService ..> IProductRepository
+CartService ..> IProduitService
+CartService ..> INotificationService
+CartService ..> PromotionFactory
+PromotionFactory ..> IPromotionStrategy
+IPromotionStrategy <|.. Promos
+ProduitService ..> IProductRepository
+ProductRepository ..> AppDbContext
+CartService ..> AppDbContext
+
+Panier "1" *-- "0..*" LignePanier
+LignePanier "0..*" --> "1" Produit
+AppDbContext ..> Panier
+@enduml
